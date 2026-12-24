@@ -76,7 +76,16 @@ function applyComposerSelection(source, target) {
   source.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-if (typeof module !== 'undefined') Object.assign(module.exports, { syncComposerSelector, applyComposerSelection });
+// Reubica la etiqueta original sin sustituir el input ni sus eventos.
+function placeComposerAttachment(modelStatus, fileInput) {
+  const attachment = fileInput?.closest('.file-picker');
+  if (!modelStatus || !attachment) return;
+  const skills = modelStatus.querySelector('.skill-picker');
+  if (skills) skills.after(attachment);
+  else modelStatus.insertBefore(attachment, modelStatus.querySelector('.context-indicator') || null);
+}
+
+if (typeof module !== 'undefined') Object.assign(module.exports, { syncComposerSelector, applyComposerSelection, placeComposerAttachment });
 
 // Crea selectores nativos sobre el modelo y razonamiento para permitir selección táctil.
 function mountComposerSelectors(doc) {
@@ -123,6 +132,7 @@ function mountComposerSelectors(doc) {
   });
   if (!toggle) return;
   const modelStatus = document.getElementById('selected-model-status');
+  placeComposerAttachment(modelStatus, fileInput);
   const slot = document.createElement('span');
   slot.className = 'composer-fold-slot';
   slot.append(toggle);

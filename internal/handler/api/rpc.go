@@ -12,6 +12,7 @@ import (
 
 	"github.com/jad21/remoto/internal/config"
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 )
 
 type service struct {
@@ -63,7 +64,27 @@ func readObject(w http.ResponseWriter, r *http.Request) (map[string]json.RawMess
 }
 
 func responseError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	code := "internal"
+	if status >= 400 && status < 500 {
+		code = "invalid_argument"
+	}
+	switch status {
+	case http.StatusNotFound:
+		code = "not_found"
+	case http.StatusUnauthorized:
+		code = "unauthenticated"
+	case http.StatusForbidden:
+		code = "permission_denied"
+	case http.StatusRequestEntityTooLarge, http.StatusTooManyRequests:
+		code = "resource_exhausted"
+	case http.StatusUnsupportedMediaType:
+		code = "unsupported_media_type"
+	case http.StatusGatewayTimeout, http.StatusRequestTimeout:
+		code = "deadline_exceeded"
+	case http.StatusServiceUnavailable:
+		code = "unavailable"
+	}
+	_ = writeProtoResponse(w, status, &protocol.ApiError{Code: code, Message: message, Retryable: status >= 500})
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

@@ -4,6 +4,8 @@ package websocket
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"math"
 	"net/http"
@@ -12,12 +14,17 @@ import (
 	"time"
 	"unicode/utf8"
 
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	"google.golang.org/protobuf/proto"
+
 	gorilla "github.com/gorilla/websocket"
 	"github.com/jad21/remoto/internal/models"
 	"github.com/jad21/remoto/internal/service/daemon"
 )
 
 const interruptMethod = "turn/interrupt"
+const browserSubprotocol = "codexweb.protobuf.v1"
 
 // Proxy owns one connection boundary; it never starts, restarts or sends requests on its own.
 type Proxy struct {
@@ -38,11 +45,29 @@ func NewProxy(endpoint daemon.Endpoint, instructions string, maxMessageBytes int
 	if len(hubs) > 0 && hubs[0] != nil {
 		hub = hubs[0]
 	}
-	return &Proxy{Endpoint: endpoint, Instructions: instructions, MaxMessageBytes: maxMessageBytes, Hub: hub, upgrader: gorilla.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}}
+	proxy := &Proxy{Endpoint: endpoint, Instructions: instructions, MaxMessageBytes: maxMessageBytes, Hub: hub}
+	proxy.upgrader = gorilla.Upgrader{CheckOrigin: sameOrigin, Subprotocols: []string{browserSubprotocol}}
+	return proxy
+}
+
+func sameOrigin(request *http.Request) bool {
+	origin := request.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	scheme := "http"
+	if request.TLS != nil {
+		scheme = "https"
+	}
+	return strings.EqualFold(origin, scheme+"://"+request.Host)
 }
 
 // ServeHTTP upgrades one browser connection, then relays until either side closes.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !offersSubprotocol(r, browserSubprotocol) {
+		http.Error(w, "WebSocket subprotocol codexweb.protobuf.v1 is required", http.StatusBadRequest)
+		return
+	}
 	browser, err := p.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -94,11 +119,28 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (p *Proxy) browserToBackend(ctx context.Context, browser *BrowserConn, upstream *gorilla.Conn, pending map[string]InterruptAudit, started map[string]time.Time, mu *sync.Mutex) error {
 	for {
-		kind, raw, err := browser.ReadMessage()
+		kind, frame, err := browser.ReadMessage()
 		if err != nil {
 			return err
 		}
-		if kind != gorilla.TextMessage {
+		if kind != gorilla.BinaryMessage {
+			if writeErr := browser.WriteJSON(map[string]any{"method": "codex-web/error", "params": map[string]string{"message": "Binary Protobuf WebSocket frames are required"}}); writeErr != nil {
+				return writeErr
+			}
+			continue
+		}
+		envelope := new(protocol.WebSocketEnvelope)
+		if err := proto.Unmarshal(frame, envelope); err != nil {
+			if writeErr := browser.WriteJSON(map[string]any{"method": "codex-web/error", "params": map[string]string{"message": "Invalid Protobuf WebSocket envelope"}}); writeErr != nil {
+				return writeErr
+			}
+			continue
+		}
+		raw, err := wirews.ToJSON(envelope)
+		if err != nil {
+			if writeErr := browser.WriteJSON(map[string]any{"method": "codex-web/error", "params": map[string]string{"message": err.Error()}}); writeErr != nil {
+				return writeErr
+			}
 			continue
 		}
 		rewritten, audit, changed, err := RewriteClientPayload(raw, p.Instructions)
@@ -177,7 +219,18 @@ func (p *Proxy) backendToBrowser(ctx context.Context, browser *BrowserConn, upst
 				}
 			}
 		}
-		if err := browser.WriteMessage(kind, raw); err != nil {
+		if kind != gorilla.TextMessage {
+			return errors.New("daemon sent a non-text JSON-RPC frame")
+		}
+		envelope, err := wirews.FromJSON(raw)
+		if err != nil {
+			return fmt.Errorf("daemon sent invalid JSON-RPC message: %w", err)
+		}
+		frame, err := proto.Marshal(envelope)
+		if err != nil {
+			return err
+		}
+		if err := browser.WriteMessage(gorilla.BinaryMessage, frame); err != nil {
 			return err
 		}
 	}
@@ -222,4 +275,13 @@ func durationMilliseconds(duration time.Duration) int64 {
 		return 0
 	}
 	return int64(math.RoundToEven(float64(duration) / float64(time.Millisecond)))
+}
+
+func offersSubprotocol(request *http.Request, wanted string) bool {
+	for _, value := range gorilla.Subprotocols(request) {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
 }

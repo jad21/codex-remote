@@ -181,3 +181,11 @@ test('el pie del subagente muestra únicamente modelo y razonamiento comunicados
   assert.equal(subagentModelPresentation({model:'gpt-6'}), 'Modelo: gpt-6 · Razonamiento: no disponible');
   assert.equal(subagentModelPresentation(null), 'Modelo: no disponible · Razonamiento: no disponible');
 });
+
+test('el listado identifica al subagente por su path canónico', () => {
+  // Objetivo: distinguir agentes sin confundir el archivo de historial con el path lógico.
+  // Flujo: source.thread_spawn.agent_path válido → etiqueta visible.
+  const { formatSubagentLabel } = require('../../src/codex-web/threads/subagents.cjs');
+  assert.deepEqual(formatSubagentLabel({name:'Tarea',agentRole:'worker',parentThreadId:'p',
+    source:{subAgent:{thread_spawn:{agent_path:'/root/analista'}}}}), {name:'/root/analista',role:'worker'});
+});

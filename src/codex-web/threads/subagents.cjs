@@ -104,7 +104,9 @@ function createSubagentRegistry(listPage) {
 
 // Usa solo título, nickname y rol disponibles en la respuesta del daemon.
 function formatSubagentLabel(thread) {
-  const suppliedName = [thread?.name, thread?.agentNickname].find((value) => typeof value === 'string' && value.trim());
+  const path = thread?.source?.subAgent?.thread_spawn?.agent_path;
+  const canonicalPath = typeof path === 'string' && path.startsWith('/') && !/[\u0000-\u001f\u007f]/.test(path) ? path : null;
+  const suppliedName = [canonicalPath, thread?.name, thread?.agentNickname].find((value) => typeof value === 'string' && value.trim());
   const role = typeof thread?.agentRole === 'string' ? thread.agentRole.trim() : '';
   return { name: suppliedName?.trim() || 'Subagente', role };
 }

@@ -25,6 +25,9 @@ function resolveSelectedThreadTitle(threadId, name, selectedThreadId) {
 
 // Presenta el título real del subagente solo en la interfaz, sin mutar su sesión remota.
 function threadDisplayTitle(thread) {
+  // El path lógico de colaboración es distinto de la ruta física del historial.
+  const agentPath = thread?.source?.subAgent?.thread_spawn?.agent_path;
+  if (thread?.parentThreadId && typeof agentPath === 'string' && agentPath.startsWith('/') && !/[\u0000-\u001f\u007f]/.test(agentPath)) return agentPath;
   const title = typeof thread?.name === 'string' ? thread.name.trim() : '';
   if (title) return title;
   if (typeof thread?.parentThreadId === 'string' && thread.parentThreadId) {

@@ -25,3 +25,14 @@ test('applies a compact selection through the existing settings change event', (
   assert.equal(source.value, 'high');
   assert.deepEqual(events, ['change']);
 });
+
+test('places the existing attachment control immediately after skills', () => {
+  // Objetivo: mover el control original sin reemplazar su input ni sus adjuntos.
+  // Flujo: etiqueta de adjuntos → fila del escritor → después de Skills.
+  const { placeComposerAttachment } = require('../../src/codex-web/composer/widget.js');
+  const attachment = {}, input = {closest: () => attachment};
+  const skill = {after(node) { this.next = node; }};
+  const row = {querySelector: selector => selector === '.skill-picker' ? skill : null};
+  placeComposerAttachment(row, input);
+  assert.equal(skill.next, attachment);
+});

@@ -16,6 +16,8 @@ import (
 
 	"github.com/jad21/remoto/internal/config"
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 type fileConnector struct{ client models.AppServerClient }
@@ -136,33 +138,25 @@ func TestUploadAndAttachmentPreview(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("upload status=%d body=%s", response.Code, response.Body)
 	}
-	var result struct {
-		Files []struct {
-			Path  string `json:"path"`
-			Name  string `json:"name"`
-			Mime  string `json:"mime"`
-			Size  int    `json:"size"`
-			Image bool   `json:"image"`
-		} `json:"files"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+	result := new(protocol.UploadResponse)
+	if err := proto.Unmarshal(response.Body.Bytes(), result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Files) != 1 || result.Files[0].Name != "photo.png" || result.Files[0].Mime != "image/png" || !result.Files[0].Image || result.Files[0].Size != len(png) {
+	if len(result.Files) != 1 || result.Files[0].GetName() != "photo.png" || result.Files[0].GetMime() != "image/png" || !result.Files[0].GetImage() || result.Files[0].GetSize() != int64(len(png)) {
 		t.Fatalf("upload metadata=%+v", result.Files)
 	}
-	filePath := filepath.Join(storage, filepath.Base(filepath.Dir(result.Files[0].Path)), filepath.Base(result.Files[0].Path))
+	filePath := filepath.Join(storage, filepath.Base(filepath.Dir(result.Files[0].GetPath())), filepath.Base(result.Files[0].GetPath()))
 	info, err := os.Stat(filePath)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("stored file permissions/info=%v err=%v", info, err)
 	}
-	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].Path+"&name=wrong-name.bin", nil)
+	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].GetPath()+"&name=wrong-name.bin", nil)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="photo.png"`) {
 		t.Fatalf("manifest display name: status=%d disposition=%q", response.Code, response.Header().Get("Content-Disposition"))
 	}
-	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].Path+"&preview=1", nil)
+	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].GetPath()+"&preview=1", nil)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "image/png" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "inline;") || !bytes.Equal(response.Body.Bytes(), png) {

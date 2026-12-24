@@ -76,3 +76,52 @@ test('normaliza resumen de razonamiento para render directo y omite contenido va
   assert.deepEqual(reasoningSummaryPresentation('## Resumen'), {kind: 'markdown', text: '## Resumen'});
   assert.equal(reasoningSummaryPresentation([{other: 'ignorada'}]), null);
 });
+
+test('espera conserva identidades confirmadas tanto en receptores como en estados', () => {
+  // Objetivo: permitir enlaces a todos los agentes identificados sin inventar destinatarios.
+  // Flujo: receptores + estados → IDs únicos → nombres reales y controles verificables.
+  const item = {type:'collabAgentToolCall',tool:'wait',receiverThreadIds:['a'],agentsStates:{a:{},b:{}}};
+  const result = threadActivityPresentation(item, id => ({a:'Analista',b:'Investigadora'})[id]);
+  assert.deepEqual(result.targetIds, ['a','b']);
+  assert.equal(result.text, 'Esperando subagente · Analista, Investigadora');
+  const missing = threadActivityPresentation({type:'collabAgentToolCall',tool:'wait',receiverThreadIds:[],agentsStates:{}}, ()=>'No inferir');
+  assert.deepEqual(missing.targetIds, []);
+  assert.equal(missing.text, 'Esperando subagentes · destinatario no informado');
+});
+
+test('una espera sin destinatario solo ofrece agentes reales de la sesión como contexto', () => {
+  // Objetivo: presentar enlaces de agentes confirmados sin atribuirles la espera genérica.
+  // Flujo: padre + listado real → solo hijos directos con path conocido.
+  const { availableWaitTargets } = require('../../src/codex-web/threads/activity.cjs');
+  const children = [
+    {id:'a',parentThreadId:'p',source:{subAgent:{thread_spawn:{agent_path:'/root/a'}}}},
+    {id:'b',parentThreadId:'other',source:{subAgent:{thread_spawn:{agent_path:'/root/b'}}}},
+    {id:'c',parentThreadId:'p'},
+  ];
+  const actual = availableWaitTargets('p', children);
+  assert.deepEqual(actual, [{id:'a',name:'/root/a'}]);
+});
+
+test('el diagnóstico expone metadatos de identidad y oculta contenido sensible', () => {
+  // Objetivo: revisar los campos del evento sin mostrar prompts ni variables de entorno.
+  // Flujo: evento sin nombre → metadatos visibles → contenido sensible redactado.
+  const { agentActivityDiagnostic } = require('../../src/codex-web/threads/activity.cjs');
+  const result = agentActivityDiagnostic({type:'collabAgentToolCall',tool:'wait',senderThreadId:'p',receiverThreadIds:[],
+    agentsStates:{},prompt:'privado',environment:{TOKEN:'privado'},agent_path:'/root/investigadora'});
+  assert.equal(result.agent_path,'/root/investigadora');
+  assert.equal(result.tool,'wait');
+  assert.equal(result.prompt,'[omitido]');
+  assert.equal(result.environment,'[omitido]');
+  assert.deepEqual(result.receiverThreadIds,[]);
+});
+
+test('resuelve un ID de agente mediante lectura confirmada y conserva su path', async () => {
+  // Objetivo: no depender de que el listado de subagentes ya haya terminado de cargar.
+  // Flujo: ID explícito → lectura → verificar padre → path canónico; otro padre → sin enlace.
+  const { resolveConfirmedAgent } = require('../../src/codex-web/threads/activity.cjs');
+  const child={id:'child',parentThreadId:'parent',source:{subAgent:{thread_spawn:{agent_path:'/root/analista'}}}};
+  const read=async id=>({thread:id==='child'?child:{id,parentThreadId:'other'}});
+  assert.deepEqual(await resolveConfirmedAgent('parent','child',read),{id:'child',name:'/root/analista'});
+  assert.equal(await resolveConfirmedAgent('parent','unrelated',read),null);
+  assert.equal(await resolveConfirmedAgent('parent','',read),null);
+});

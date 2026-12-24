@@ -6,6 +6,7 @@
   globalThis.createQueueWidget = ({ rpc, getThreadId, isReadOnly, isReady, getDraft, clearDraft, getAttachments,
     clearAttachments, showNotice, getInput, onPending }) => {
     const mode = document.getElementById('submission-mode');
+    const composer = document.getElementById('composer');
     const region = document.getElementById('message-queue');
     const list = document.getElementById('message-queue-list');
     let selectedThreadId = null;
@@ -95,7 +96,7 @@
           if (getAttachments().length === attachments.length
             && getAttachments().every((attachment, index) => attachment === attachments[index])) clearAttachments();
         }
-        showNotice('Agregado a la cola. El daemon aún no confirma que se haya procesado.');
+        // La lista de cola confirma el estado sin mostrar un aviso redundante.
         void refresh();
         return true;
       } catch (cause) {
@@ -110,9 +111,30 @@
     }
 
     if (mode) mode.addEventListener('change', () => {
-      if (mode.value === 'queue' && (!selectedThreadId || isReadOnly())) {
+      if (mode.value !== 'queue') return;
+      try {
+        if (!selectedThreadId || selectedThreadId !== getThreadId() || isReadOnly()) {
+          showNotice('La cola requiere una conversación principal cargada.');
+          return;
+        }
+        if (submitting || (isReady && !isReady())) {
+          showNotice('La cola no está disponible mientras se procesa una operación o falta conexión.');
+          return;
+        }
+        if (!getDraft().trim() && !getAttachments().length) {
+          showNotice('Escribe un mensaje o agrega un adjunto para encolar.');
+          return;
+        }
+        if (!composer?.requestSubmit) {
+          showNotice('No se pudo iniciar la acción de encolar.');
+          return;
+        }
+        // El submit consume el modo de cola sin esperar otra pulsación de Enviar.
+        composer.requestSubmit();
+      } catch (_) {
+        showNotice('No se pudo iniciar la acción de encolar.');
+      } finally {
         mode.value = 'now';
-        showNotice('La cola requiere una conversación principal cargada.');
       }
     });
     if (onPending) onPending(() => refresh());

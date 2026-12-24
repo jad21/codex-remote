@@ -131,6 +131,11 @@ func (s *Store) open() (*sql.DB, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	// El tema comparte la base de preferencias sin alterar las tablas de sonido.
+	if _, err := db.ExecContext(context.Background(), "CREATE TABLE IF NOT EXISTS theme_preference (id INTEGER PRIMARY KEY CHECK (id = 1), theme TEXT NOT NULL)"); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if err := os.Chmod(s.path, 0o600); err != nil {
 		_ = db.Close()
 		return nil, err

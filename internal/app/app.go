@@ -12,13 +12,18 @@ import (
 	"strings"
 
 	"github.com/jad21/ki"
+	"github.com/jad21/remoto/internal/auth"
 	"github.com/jad21/remoto/internal/config"
 	apiHandler "github.com/jad21/remoto/internal/handler/api"
 	assetHandler "github.com/jad21/remoto/internal/handler/assets"
 	wsproxy "github.com/jad21/remoto/internal/handler/websocket"
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/remoto/internal/protocol/httpcompress"
 	"github.com/jad21/remoto/internal/repository/pins"
 	"github.com/jad21/remoto/internal/repository/soundpreferences"
 	"github.com/jad21/remoto/internal/service/daemon"
+	"google.golang.org/protobuf/proto"
 )
 
 // Config is the explicit application boundary; values are injected by startup and tests.
@@ -73,29 +78,38 @@ func New(settings Config) (http.Handler, error) {
 
 	app := ki.New()
 	app.Get("/api/config", func(ctx *ki.Context) {
-		maxBytes := settings.MaxUploadBytes
-		maxFiles := settings.MaxUploadFiles
-		maxTotal := settings.MaxUploadTotalBytes
-		if maxBytes == 0 {
-			maxBytes = config.DefaultMaxUploadBytes
-		}
-		if maxFiles == 0 {
-			maxFiles = config.DefaultMaxUploadFiles
-		}
-		if maxTotal == 0 {
-			maxTotal = config.DefaultMaxUploadTotalBytes
-		}
-		body := map[string]any{
-			"defaultCwd":        settings.DefaultCWD,
-			"workspaceRoot":     settings.WorkspaceRoot,
-			"chatDefaults":      settings.ChatDefaults,
-			"showToolActivity":  settings.ShowToolActivity,
-			"historyChunkBytes": settings.HistoryChunkBytes,
-			"threadListHttp":    true,
-			"uploads":           map[string]any{"maxBytes": maxBytes, "maxFiles": maxFiles, "maxTotalBytes": maxTotal},
-			"version":           appVersion,
-		}
-		writeJSON(ctx.Writer, http.StatusOK, body)
+		httpcompress.Serve(ctx.Writer, ctx.Request, func(writer http.ResponseWriter) {
+			maxBytes := settings.MaxUploadBytes
+			maxFiles := settings.MaxUploadFiles
+			maxTotal := settings.MaxUploadTotalBytes
+			if maxBytes == 0 {
+				maxBytes = config.DefaultMaxUploadBytes
+			}
+			if maxFiles == 0 {
+				maxFiles = config.DefaultMaxUploadFiles
+			}
+			if maxTotal == 0 {
+				maxTotal = config.DefaultMaxUploadTotalBytes
+			}
+			chatDefaultsJSON, err := json.Marshal(settings.ChatDefaults)
+			if err != nil {
+				writeProtoError(writer, http.StatusInternalServerError, "Could not encode public configuration")
+				return
+			}
+			chatDefaults, err := dynamic.FromJSON(chatDefaultsJSON)
+			if err != nil {
+				writeProtoError(writer, http.StatusInternalServerError, "Could not encode public configuration")
+				return
+			}
+			body := &protocol.PublicConfig{
+				DefaultCwd: settings.DefaultCWD, WorkspaceRoot: settings.WorkspaceRoot,
+				ChatDefaults: chatDefaults, ShowToolActivity: settings.ShowToolActivity,
+				HistoryChunkBytes: uint64(settings.HistoryChunkBytes), ThreadListHttp: true,
+				Uploads: &protocol.UploadLimits{MaxBytes: uint64(maxBytes), MaxFiles: uint32(maxFiles), MaxTotalBytes: uint64(maxTotal)},
+				Version: appVersion,
+			}
+			writeProto(writer, http.StatusOK, body)
+		})
 	})
 	app.Get("/healthz", func(ctx *ki.Context) {
 		ready := true
@@ -123,7 +137,18 @@ func New(settings Config) (http.Handler, error) {
 	app.Get("/service-worker.js", func(ctx *ki.Context) { assets.ServeHTTP(ctx.Writer, ctx.Request) })
 	app.PathPrefix("/static/").Handle(func(ctx *ki.Context) { assets.ServeHTTP(ctx.Writer, ctx.Request) })
 	app.PathPrefix("/codex-web/").Handle(func(ctx *ki.Context) { assets.ServeHTTP(ctx.Writer, ctx.Request) })
-	return headSemantics(securityHeaders(app.Router)), nil
+	var handler http.Handler = headSemantics(securityHeaders(app.Router))
+	if settings.AccessCode != "" {
+		accessManager, err := auth.New(settings.AccessCode, filepath.Join(stateDir, "browser-sessions.json"))
+		if err != nil {
+			return nil, err
+		}
+		secured := http.NewServeMux()
+		accessManager.Routes(secured)
+		secured.Handle("/", accessManager.Middleware(handler))
+		handler = secured
+	}
+	return handler, nil
 }
 
 // headSemantics mirrors aiohttp web.get: GET routes accept HEAD, retain GET headers/status,
@@ -260,4 +285,20 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeProto(w http.ResponseWriter, status int, message proto.Message) {
+	body, err := proto.Marshal(message)
+	if err != nil {
+		writeProtoError(w, http.StatusInternalServerError, "Could not encode Protobuf response")
+		return
+	}
+	w.Header().Set("Content-Type", "application/protobuf")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+}
+
+func writeProtoError(w http.ResponseWriter, status int, message string) {
+	writeProto(w, status, &protocol.ApiError{Code: "internal", Message: message})
 }

@@ -1,0 +1,17 @@
+progress {
+  results {
+    thread_id: "thread-fixture"
+    turn_id: "turn-fixture"
+    item_id: "item-fixture"
+    message_id: "message-fixture"
+    role: "assistant"
+    snippet: "fixture"
+    matched_text: "fixture"
+    timestamp_source: "createdAt"
+    date_source: "createdAt"
+  }
+  total: 1
+  scanned_threads: 4
+  total_threads: 10
+  timezone: "UTC"
+}

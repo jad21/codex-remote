@@ -1,20 +1,24 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/gorilla/websocket"
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	"google.golang.org/protobuf/proto"
 )
 
 // Objetivo: preservar la configuración pública entregada a la interfaz web.
-// Regla: configuración válida → HTTP 200 → contrato JSON con límites y rutas.
+// Regla: configuración válida → HTTP 200 → contrato Protobuf con límites y rutas.
 func TestConfigEndpointPreservesBrowserContract(t *testing.T) {
 	server, err := New(Config{
 		StaticDir:        "../../vendor/sjtrny-codex-web/static",
@@ -43,8 +47,16 @@ func TestConfigEndpointPreservesBrowserContract(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	var body map[string]any
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+	var body protocol.PublicConfig
+	if err := proto.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	chatDefaultsJSON, err := dynamic.ToJSON(body.GetChatDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chatDefaults map[string]any
+	if err := json.Unmarshal(chatDefaultsJSON, &chatDefaults); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{
@@ -57,8 +69,15 @@ func TestConfigEndpointPreservesBrowserContract(t *testing.T) {
 		"uploads": map[string]any{"maxBytes": float64(50 * 1024 * 1024), "maxFiles": float64(12), "maxTotalBytes": float64(200 * 1024 * 1024)},
 		"version": "0.9.3",
 	}
-	if !reflect.DeepEqual(body, want) {
-		t.Fatalf("configuration contract mismatch:\n got %#v\nwant %#v", body, want)
+	got := map[string]any{
+		"defaultCwd": body.GetDefaultCwd(), "workspaceRoot": body.GetWorkspaceRoot(),
+		"chatDefaults": chatDefaults, "showToolActivity": body.GetShowToolActivity(),
+		"historyChunkBytes": float64(body.GetHistoryChunkBytes()), "threadListHttp": body.GetThreadListHttp(),
+		"uploads": map[string]any{"maxBytes": float64(body.GetUploads().GetMaxBytes()), "maxFiles": float64(body.GetUploads().GetMaxFiles()), "maxTotalBytes": float64(body.GetUploads().GetMaxTotalBytes())},
+		"version": body.GetVersion(),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("configuration contract mismatch:\n got %#v\nwant %#v", got, want)
 	}
 }
 
@@ -112,7 +131,7 @@ func TestStaticResourcesRemainAvailable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/", "/thread/fixture", "/manifest.webmanifest", "/service-worker.js", "/static/app.js", "/codex-web/app.js", "/codex-web/images/preview.js"} {
+	for _, path := range []string{"/", "/thread/fixture", "/manifest.webmanifest", "/service-worker.js", "/static/app.js", "/codex-web/app.js", "/codex-web/images/preview.js", "/codex-web/protocol/runtime.js", "/codex-web/protocol/generated.js", "/codex-web/protocol/client.js"} {
 		response := httptest.NewRecorder()
 		server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusOK {
@@ -128,15 +147,12 @@ func TestStaticResourcesRemainAvailable(t *testing.T) {
 			t.Error("image preview module was not served")
 		}
 	}
-	adapted, err := os.ReadFile("../../src/codex-web/generated/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/codex-web/app.js", nil))
-	if response.Body.String() != string(adapted) {
-		t.Error("composed app serves a different adapted script than the verified reference")
+	if !strings.Contains(response.Body.String(), "CodexWebProtocolClient.encodeRPC(message)") {
+		t.Error("adapted Protobuf application script was not served")
 	}
+
 }
 
 // Objetivo: igualar la semántica HTTP de HEAD a GET sin devolver cuerpo ni abrir requests POST.
@@ -153,7 +169,7 @@ func TestHeadMatchesGetRouteStatusAndSuppressesBody(t *testing.T) {
 	}
 	paths := []string{
 		"/", "/manifest.webmanifest", "/service-worker.js", "/static/style.css",
-		"/codex-web/app.js", "/codex-web/images/preview.js", "/codex-web/grouping.js",
+		"/codex-web/app.js", "/codex-web/images/preview.js", "/codex-web/protocol/runtime.js", "/codex-web/protocol/generated.js", "/codex-web/protocol/client.js", "/codex-web/grouping.js",
 		"/codex-web/context/usage.js", "/codex-web/context/widget.js", "/codex-web/skills/catalog.js",
 		"/codex-web/agents/transitions.js", "/codex-web/threads/title.js", "/codex-web/workspaces.css",
 		"/codex-web/assets/notification-beep.ogg", "/api/config", "/api/pins",
@@ -205,11 +221,16 @@ func TestSoundPreferenceSurvivesApplicationReconstruction(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/preferences/sound", nil)
 	response := httptest.NewRecorder()
 	first.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"enabled":false}` {
+	preference := new(protocol.SoundPreference)
+	if err := proto.Unmarshal(response.Body.Bytes(), preference); err != nil || response.Code != http.StatusOK || preference.Enabled == nil || preference.GetEnabled() {
 		t.Fatalf("initial preference status=%d body=%s", response.Code, response.Body)
 	}
-	put := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", strings.NewReader(`{"enabled":true}`))
-	put.Header.Set("Content-Type", "application/json")
+	putBody, err := proto.Marshal(&protocol.SoundPreference{Enabled: proto.Bool(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", bytes.NewReader(putBody))
+	put.Header.Set("Content-Type", "application/protobuf")
 	response = httptest.NewRecorder()
 	first.ServeHTTP(response, put)
 	if response.Code != http.StatusOK {
@@ -221,7 +242,8 @@ func TestSoundPreferenceSurvivesApplicationReconstruction(t *testing.T) {
 	}
 	response = httptest.NewRecorder()
 	second.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/preferences/sound", nil))
-	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"enabled":true}` {
+	preference.Reset()
+	if err := proto.Unmarshal(response.Body.Bytes(), preference); err != nil || response.Code != http.StatusOK || preference.Enabled == nil || !preference.GetEnabled() {
 		t.Fatalf("restored preference status=%d body=%s", response.Code, response.Body)
 	}
 }
@@ -254,20 +276,48 @@ func TestKiRouterSupportsWebSocketUpgrade(t *testing.T) {
 	}
 	server := httptest.NewServer(handler)
 	defer server.Close()
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+	dialer := *websocket.DefaultDialer
+	dialer.Subprotocols = []string{"codexweb.protobuf.v1"}
+	requestHeaders := http.Header{"Origin": []string{server.URL}}
+	conn, _, err := dialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", requestHeaders)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	_, notice, err := conn.ReadMessage()
-	if err != nil || !strings.Contains(string(notice), "codex-web/connected") {
-		t.Fatalf("notice=%s err=%v", notice, err)
+	if conn.Subprotocol() != "codexweb.protobuf.v1" {
+		t.Fatalf("subprotocol=%q", conn.Subprotocol())
 	}
-	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"id":3,"method":"thread/list","params":{}}`)); err != nil {
+	_, notice, err := conn.ReadMessage()
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, response, err := conn.ReadMessage()
-	if err != nil || string(response) != `{"id":3,"method":"thread/list","params":{}}` {
-		t.Fatalf("response=%s err=%v", response, err)
+	noticeJSON, err := wirews.ToJSON(decodeWSFrame(t, notice))
+	if err != nil || !strings.Contains(string(noticeJSON), "codex-web/connected") {
+		t.Fatalf("notice=%s err=%v", noticeJSON, err)
 	}
+	request, err := wirews.FromJSON([]byte(`{"id":3,"method":"thread/list","params":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame, err := proto.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+		t.Fatal(err)
+	}
+	kind, response, err := conn.ReadMessage()
+	responseJSON, decodeErr := wirews.ToJSON(decodeWSFrame(t, response))
+	if err != nil || decodeErr != nil || kind != websocket.BinaryMessage || string(responseJSON) != `{"id":3,"method":"thread/list","params":{}}` {
+		t.Fatalf("response=%s err=%v decode=%v", responseJSON, err, decodeErr)
+	}
+}
+
+func decodeWSFrame(t *testing.T, frame []byte) *protocol.WebSocketEnvelope {
+	t.Helper()
+	envelope := new(protocol.WebSocketEnvelope)
+	if err := proto.Unmarshal(frame, envelope); err != nil {
+		t.Fatalf("decode WebSocket frame: %v", err)
+	}
+	return envelope
 }

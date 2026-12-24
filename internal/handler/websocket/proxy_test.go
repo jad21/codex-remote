@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,8 +12,29 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/remoto/internal/protocol/websocket"
 	"github.com/jad21/remoto/internal/service/daemon"
+	"google.golang.org/protobuf/proto"
 )
+
+// Objetivo: impedir upgrades de WebSocket iniciados desde otro origen.
+func TestWebSocketOriginMustMatchRequestHost(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "http://codex.test/ws", nil)
+	request.Host = "codex.test"
+	request.Header.Set("Origin", "https://attacker.test")
+	if sameOrigin(request) {
+		t.Fatal("accepted a cross-origin WebSocket")
+	}
+	request.Header.Set("Origin", "http://codex.test")
+	if !sameOrigin(request) {
+		t.Fatal("rejected a same-origin WebSocket")
+	}
+	request.Header.Del("Origin")
+	if sameOrigin(request) {
+		t.Fatal("strict origin validation accepted a missing browser Origin")
+	}
+}
 
 // Objetivo: conservar ida/vuelta JSON-RPC y la inyección de instrucciones en /ws.
 // Flujo: navegador conecta → notice → start con instrucciones → respuesta backend al mismo ID.
@@ -41,21 +63,38 @@ func TestProxyRelaysAndInjectsInstructions(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	conn, _, err := websocket.DefaultDialer.DialContext(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	dialer := *websocket.DefaultDialer
+	dialer.Subprotocols = []string{browserSubprotocol}
+	requestHeaders := http.Header{"Origin": []string{server.URL}}
+	conn, _, err := dialer.DialContext(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), requestHeaders)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	_, notice, err := conn.ReadMessage()
-	if err != nil || !strings.Contains(string(notice), "codex-web/connected") {
-		t.Fatalf("notice=%s err=%v", notice, err)
+	if conn.Subprotocol() != browserSubprotocol {
+		t.Fatalf("subprotocol=%q", conn.Subprotocol())
 	}
-	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"id":7,"method":"thread/start","params":{}}`)); err != nil {
+	_, notice, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeFrameJSON(t, notice); !strings.Contains(string(got), "codex-web/connected") {
+		t.Fatalf("notice=%s", got)
+	}
+	request, err := wirews.FromJSON([]byte(`{"id":7,"method":"thread/start","params":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame, err := proto.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
 		t.Fatal(err)
 	}
 	_, response, err := conn.ReadMessage()
-	if err != nil || string(response) != `{"id":7,"result":{"thread":{"id":"t1"}}}` {
-		t.Fatalf("response=%s err=%v", response, err)
+	if err != nil || string(decodeFrameJSON(t, response)) != `{"id":7,"result":{"thread":{"id":"t1"}}}` {
+		t.Fatalf("response=%x err=%v", response, err)
 	}
 }
 
@@ -94,7 +133,8 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 		_ = browser.Close()
 	}))
 	defer server.Close()
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	requestHeaders := http.Header{"Origin": []string{server.URL}}
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), requestHeaders)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,9 +147,16 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	backendFrames, pinFrames := 0, 0
 	for count := 0; count < 200; count++ {
-		var frame map[string]any
-		if err := conn.ReadJSON(&frame); err != nil {
+		kind, raw, err := conn.ReadMessage()
+		if err != nil {
 			t.Fatalf("frame %d: %v", count, err)
+		}
+		if kind != websocket.BinaryMessage {
+			t.Fatalf("frame %d type=%d, want binary", count, kind)
+		}
+		var frame map[string]any
+		if err := json.Unmarshal(decodeFrameJSON(t, raw), &frame); err != nil {
+			t.Fatalf("frame %d JSON: %v", count, err)
 		}
 		switch frame["method"] {
 		case "backend/result":
@@ -123,7 +170,20 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 	if backendFrames != 100 || pinFrames != 100 {
 		t.Fatalf("backend=%d pins=%d", backendFrames, pinFrames)
 	}
-	if err := conn.WriteMessage(websocket.TextMessage, []byte("received")); err != nil {
+	if err := conn.WriteMessage(websocket.BinaryMessage, []byte("received")); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func decodeFrameJSON(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	envelope := new(protocol.WebSocketEnvelope)
+	if err := proto.Unmarshal(raw, envelope); err != nil {
+		t.Fatalf("decode Protobuf frame: %v", err)
+	}
+	decoded, err := wirews.ToJSON(envelope)
+	if err != nil {
+		t.Fatalf("decode JSON-RPC frame: %v", err)
+	}
+	return decoded
 }

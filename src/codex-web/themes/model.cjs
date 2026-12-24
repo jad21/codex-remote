@@ -12,6 +12,7 @@ const colorSet = new Set(colorTokens);
 const colorPattern = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i;
 const idPattern = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const STORAGE_KEY = 'codex-web-theme-v1';
+const SELECTION_KEY = 'codex-web-theme-selection-v2';
 const builtins = Object.freeze([
   { id: 'light', name: 'Light', mode: 'light', colors: null, builtIn: true },
   { id: 'dark', name: 'Dark', mode: 'dark', colors: null, builtIn: true },
@@ -35,13 +36,19 @@ function createThemePreference(storage = null) {
   let error = false;
   let preference = 'system';
   function stored(value) {
-    try { return storage?.getItem(STORAGE_KEY) ?? value; }
+    try { return storage?.getItem(SELECTION_KEY) ?? storage?.getItem(STORAGE_KEY) ?? value; }
     catch { return value; }
   }
   function persist(value) {
     try {
-      if (value === 'system') storage?.removeItem(STORAGE_KEY);
-      else storage?.setItem(STORAGE_KEY, value);
+      if (value === 'system') {
+        storage?.removeItem(SELECTION_KEY);
+        storage?.removeItem(STORAGE_KEY);
+      } else {
+        storage?.setItem(SELECTION_KEY, value);
+        // El bootstrap upstream entiende solo light/dark antes del primer render.
+        storage?.setItem(STORAGE_KEY, find(value)?.mode || value);
+      }
     } catch { /* La selección sigue aplicada aunque el navegador bloquee storage. */ }
   }
   preference = stored('system');
@@ -109,7 +116,41 @@ function createThemePreference(storage = null) {
   };
 }
 
-const domain = { colorTokens, createThemePreference, validTheme };
+// Sincroniza la fuente compartida sin reemplazar una elección reciente ni competir entre escrituras.
+function createSharedThemeSync({ read, write, adopt, onError }) {
+  let revision = 0;
+  let pending = 0;
+  let queue = Promise.resolve();
+  return {
+    async load(local) {
+      if (pending) return;
+      const current = revision;
+      try {
+        let result = await read();
+        if (current !== revision || pending) return;
+        if (result?.theme === null && local && local !== 'system') result = await write(local, true);
+        if (current !== revision || pending) return;
+        if (!result || !(result.theme === null || typeof result.theme === 'string')) throw new Error('Invalid theme preference');
+        if (result.theme !== null) adopt(result.theme);
+        onError(null);
+      } catch (error) { if (current === revision) onError(error); }
+    },
+    save(id) {
+      const current = ++revision;
+      pending++;
+      queue = queue.then(async () => {
+        try {
+          await write(id, false);
+          if (current === revision) onError(null);
+        } catch (error) { if (current === revision) onError(error); }
+        finally { pending--; }
+      });
+      return queue;
+    },
+  };
+}
+
+const domain = { colorTokens, createThemePreference, createSharedThemeSync, validTheme };
 if (typeof module !== 'undefined') module.exports = domain;
 if (typeof globalThis !== 'undefined') globalThis.CodexThemeDomain = domain;
 })();

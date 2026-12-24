@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+import "codexweb/v1/common.proto";
+
+// Objetivo: encapsular JSON-RPC dinámico sin cambiar el protocolo hacia el daemon.
+// request_id distingue string de número; number_json evita perder precisión.
+message RpcId {
+  oneof value {
+    string string_value = 1;
+    string number_json = 2;
+  }
+}
+message RpcRequest { RpcId id = 1; string method = 2; JsonValue params = 3; JsonValue audit_metadata = 4; }
+message RpcError { string code_json = 1; string message = 2; JsonValue data = 3; }
+message RpcResponse {
+  RpcId id = 1;
+  oneof outcome {
+    JsonValue result = 2;
+    RpcError error = 3;
+  }
+}
+message RpcNotification { string method = 1; JsonValue params = 2; }
+message LocalEvent { string method = 1; JsonValue params = 2; }
+message WebSocketEnvelope {
+  uint32 version = 1;
+  oneof payload {
+    RpcRequest request = 2;
+    RpcResponse response = 3;
+    RpcNotification notification = 4;
+    LocalEvent local_event = 5;
+    ApiError error = 6;
+  }
+}

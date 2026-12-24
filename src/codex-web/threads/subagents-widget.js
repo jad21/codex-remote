@@ -21,10 +21,21 @@ const threadSubagentsWidget = (() => {
   panel.className = 'subagents-panel';
   panel.hidden = true;
   panel.setAttribute('aria-label', 'Subagentes de la sesión');
+  const panelHeader = document.createElement('div');
+  panelHeader.className = 'subagents-panel-header';
+  const panelTitle = document.createElement('strong');
+  panelTitle.textContent = 'Agentes';
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'subagents-close';
+  closeButton.setAttribute('aria-label', 'Cerrar agentes');
+  closeButton.title = 'Cerrar';
+  closeButton.textContent = '×';
+  panelHeader.append(panelTitle, closeButton);
   const content = document.createElement('div');
   content.className = 'subagents-content';
   content.setAttribute('aria-live', 'polite');
-  panel.append(content);
+  panel.append(panelHeader, content);
 
   const readOnlyStatus = document.createElement('span');
   readOnlyStatus.className = 'subagents-readonly-label';
@@ -240,6 +251,7 @@ const threadSubagentsWidget = (() => {
 
   let expanded = false;
   function close() {
+    delayedClose.cancel();
     expanded = false;
     panel.hidden = true;
     panel.remove();
@@ -247,7 +259,12 @@ const threadSubagentsWidget = (() => {
     document.dispatchEvent(new Event('subagents-changed'));
   }
 
+  const delayedClose = threadNavigationDomain.createDelayedSubagentClose({ close });
+  // El cierre explícito actúa inmediatamente y devuelve el foco al control de apertura.
+  closeButton.addEventListener('click', () => { close(); trigger.focus(); });
+
   trigger.addEventListener('click', () => {
+    delayedClose.cancel();
     expanded = !expanded;
     const parent = parentId();
     if (expanded && parent) {
@@ -259,6 +276,13 @@ const threadSubagentsWidget = (() => {
     render();
     document.dispatchEvent(new Event('subagents-changed'));
   });
+  // Un toque externo programa el cierre; volver al panel cancela la espera.
+  document.addEventListener('pointerdown', (event) => {
+    if (threadNavigationDomain.shouldDismissSubagentPanel({
+      expanded, insidePanel: panel.contains(event.target), insideTrigger: trigger.contains(event.target),
+    })) delayedClose.schedule();
+    else delayedClose.cancel();
+  }, true);
   for (const control of [trigger, panel]) {
     control.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') { close(); trigger.focus(); }
@@ -284,6 +308,7 @@ const threadSubagentsWidget = (() => {
   function select(threadId, thread = null) {
     const previous = selected();
     const next = navigation.select(threadId, thread);
+    if (previous.threadId !== next.threadId) delayedClose.cancel();
     if (previous.threadId !== next.threadId || previous.isChild !== next.isChild) {
       metadataGeneration++;
       if (next.isChild) void loadChildMetadata(next.threadId);

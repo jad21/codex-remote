@@ -90,3 +90,12 @@ test('usa el nombre real como título local de subagente si falta título', () =
   assert.equal(threadDisplayTitle({name: 'Sesión titular'}), 'Sesión titular');
   assert.equal(threadDisplayTitle({}), null);
 });
+
+test('prefiere el path canónico del agente y nunca confunde la ruta del historial', () => {
+  // Objetivo: mostrar el identificador del agente, no el archivo local de su conversación.
+  // Flujo: source.thread_spawn.agent_path → título; path del historial → ignorar.
+  const child = {name:'Investigación',parentThreadId:'parent',agentNickname:'worker',path:'/tmp/history.jsonl',
+    source:{subAgent:{thread_spawn:{agent_path:'/root/research'}}}};
+  assert.equal(threadDisplayTitle(child), '/root/research');
+  assert.equal(threadDisplayTitle({parentThreadId:'parent',agentNickname:'worker',path:'/tmp/history.jsonl'}), 'worker');
+});

@@ -56,6 +56,21 @@ function resolveSubagentPanelPlacement({ isChild = false } = {}) {
   return isChild ? 'child-footer' : 'composer';
 }
 
+// Una interacción externa cierra el panel sin interferir con el control pulsado.
+function shouldDismissSubagentPanel({ expanded, insidePanel, insideTrigger }) {
+  return Boolean(expanded && !insidePanel && !insideTrigger);
+}
+
+// Evita que un cierre diferido afecte una interacción o reapertura posterior.
+function createDelayedSubagentClose({ close, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  let timer = null;
+  function cancel() { if (timer !== null) clearTimer(timer); timer = null; }
+  return {
+    cancel,
+    schedule() { cancel(); timer = setTimer(() => { timer = null; close(); }, 1500); },
+  };
+}
+
 // Sitúa agentes junto a Skills; en hijos mantiene acceso fuera del escritor inerte.
 function placeSessionControls({ topbar, childFooter, modelStatus, settings, trigger, readOnly = false }) {
   if (settings && settings.parentElement !== topbar) topbar.append(settings);
@@ -129,6 +144,8 @@ const threadNavigationDomain = {
   createSubagentNavigation,
   placeSessionControls,
   resolveSubagentPanelPlacement,
+  shouldDismissSubagentPanel,
+  createDelayedSubagentClose,
   parentReturnPresentation,
   saveDraftText,
   restoreDraftText,

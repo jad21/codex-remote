@@ -24,6 +24,7 @@ type Settings struct {
 	AppServerURL, AppServerToken, AppServerSocket                           string
 	UploadDir, UploadHostDir, StateDir                                      string
 	Host, Port                                                              string
+	AccessCode                                                              string
 	MaxUploadBytes, MaxUploadTotalBytes, MaxMessageBytes, HistoryChunkBytes int64
 	MaxUploadFiles                                                          int
 	ChatDefaults                                                            map[string]string

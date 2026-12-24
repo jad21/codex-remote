@@ -1,6 +1,8 @@
 // Muestra el contexto y el estado comunicado por el daemon sin reconstruir el historial.
 const contextWidget = (() => {
-  const store = contextDomain.createContextStore();
+  let storage = null;
+  try { storage = globalThis.localStorage; } catch {}
+  const store = contextDomain.createContextStore(storage);
   let selected = null;
   let limits = [];
   let accountInfo = [];
@@ -53,7 +55,7 @@ const contextWidget = (() => {
     body.append(contextHeading);
     const contextText = document.createElement('p');
     contextText.textContent = context
-      ? `${context.remaining}% disponible · ${context.used.toLocaleString()} / ${context.window.toLocaleString()} tokens usados`
+      ? `${context.remaining}% disponible · ${context.used.toLocaleString()} / ${context.window.toLocaleString()} tokens usados${store.isRestored(selected) ? ' · último dato recibido' : ''}`
       : 'No disponible';
     body.append(contextText);
     if (context) {
@@ -121,10 +123,11 @@ const contextWidget = (() => {
 
   function render() {
     const value = selected ? store.get(selected) : null;
-    const presentation = contextDomain.contextIndicatorPresentation(value);
+    const presentation = contextDomain.contextIndicatorPresentation(value, selected && store.isRestored(selected));
     label.textContent = presentation.description;
     // El anillo neutro no atribuye un porcentaje cuando el daemon aún no lo comunica.
     progress.hidden = false;
+    progress.setAttribute('data-context-state', presentation.available ? 'available' : 'unavailable');
     progress.style.setProperty('--context-percent', `${presentation.available ? presentation.value : 0}%`);
     progress.setAttribute('aria-label', `${presentation.ariaLabel}. Abrir estatus`);
     container.title = presentation.description;

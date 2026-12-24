@@ -34,9 +34,14 @@ function threadActivityPresentation(item, resolveName = null) {
     const action = collaborationActions[item.tool] || 'Acción de subagente';
     const ids = Array.isArray(item.receiverThreadIds) ? item.receiverThreadIds : [];
     const stateIds = Object.keys(item.agentsStates || {});
-    const names = targetNames(ids.length ? ids : stateIds, resolveName);
+    const targetIds = [...new Set([...ids, ...stateIds].filter((id) => typeof id === 'string' && id))];
+    // No atribuye una espera genérica a un agente si el daemon no identifica destinatarios.
+    if (item.tool === 'wait' && !targetIds.length) {
+      return { kind: 'collaboration', action: 'Esperando subagentes', targetIds, text: 'Esperando subagentes · destinatario no informado' };
+    }
+    const names = targetNames(targetIds, resolveName);
     return {
-      kind: 'collaboration', action, targetIds: ids.filter((id) => typeof id === 'string' && id),
+      kind: 'collaboration', action, targetIds,
       text: `${action} · ${names.join(', ')}`,
     };
   }
@@ -56,6 +61,50 @@ function confirmedSubagentTarget(targetId, senderThreadId, threads) {
   const target = (threads || []).find((thread) => thread?.id === targetId
     && thread.parentThreadId === senderThreadId);
   return target || null;
+}
+
+// Resuelve solo IDs explícitos y exige que el daemon confirme la relación con el padre.
+async function resolveConfirmedAgent(parentId, targetId, readThread) {
+  if (typeof parentId !== 'string' || !parentId || typeof targetId !== 'string' || !targetId || typeof readThread !== 'function') return null;
+  const result = await readThread(targetId);
+  const thread = result?.thread;
+  const parent = thread?.parentThreadId || thread?.source?.subAgent?.thread_spawn?.parent_thread_id;
+  if (thread?.id !== targetId || parent !== parentId) return null;
+  const path = thread?.source?.subAgent?.thread_spawn?.agent_path;
+  const canonicalPath = typeof path === 'string' && path.startsWith('/') && !/[\u0000-\u001f\u007f]/.test(path) ? path : '';
+  const name = [canonicalPath, thread.name, thread.agentNickname].find((value) => typeof value === 'string' && value.trim());
+  return name ? { id: targetId, name: name.trim() } : null;
+}
+
+// En esperas genéricas solo ofrece contexto confirmado, sin afirmar quién era el destinatario.
+function availableWaitTargets(parentThreadId, threads) {
+  if (typeof parentThreadId !== 'string' || !parentThreadId || !Array.isArray(threads)) return [];
+  return threads.flatMap((thread) => {
+    const path = thread?.source?.subAgent?.thread_spawn?.agent_path;
+    return thread?.parentThreadId === parentThreadId && typeof thread.id === 'string' && thread.id
+      && typeof path === 'string' && path.startsWith('/') && !/[\u0000-\u001f\u007f]/.test(path)
+      ? [{id: thread.id, name: path}] : [];
+  });
+}
+
+// Expone metadatos de identidad y redacta texto libre, credenciales y variables.
+function agentActivityDiagnostic(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return { detalle: 'No disponible' };
+  const allowed = new Set(['type', 'tool', 'status', 'id', 'senderThreadId', 'receiverThreadIds', 'agentsStates',
+    'agentThreadId', 'kind', 'path', 'agentPath', 'agent_path', 'name', 'agentNickname', 'agent_nickname',
+    'source', 'subAgent', 'thread_spawn', 'parent_thread_id', 'depth', 'model', 'reasoningEffort', 'startedAtMs', 'completedAtMs']);
+  function sanitize(value, depth, stateMap = false) {
+    if (depth > 5) return '[omitido]';
+    if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+    if (Array.isArray(value)) return value.slice(0, 100).map((entry) => sanitize(entry, depth + 1));
+    if (typeof value !== 'object') return '[omitido]';
+    const result = {};
+    for (const [key, entry] of Object.entries(value).slice(0, 100)) {
+      result[key] = allowed.has(key) || stateMap ? sanitize(entry, depth + 1, key === 'agentsStates') : '[omitido]';
+    }
+    return result;
+  }
+  return sanitize(item, 0);
 }
 
 // Devuelve el resumen entregado para render Markdown sin transformar contenido de razonamiento.
@@ -100,6 +149,6 @@ function fileChangesPresentation(item = {}) {
   return { files };
 }
 
-const threadActivityDomain = { threadActivityPresentation, reasoningSummaryPresentation, confirmedSubagentTarget, commandPresentation, fileChangesPresentation };
+const threadActivityDomain = { threadActivityPresentation, reasoningSummaryPresentation, confirmedSubagentTarget, resolveConfirmedAgent, availableWaitTargets, agentActivityDiagnostic, commandPresentation, fileChangesPresentation };
 if (typeof module !== 'undefined') module.exports = threadActivityDomain;
 if (typeof globalThis !== 'undefined') globalThis.CodexThreadActivity = threadActivityDomain;

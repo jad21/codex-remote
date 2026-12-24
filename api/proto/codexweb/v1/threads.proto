@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+import "codexweb/v1/common.proto";
+
+// Objetivo: definir contratos HTTP binarios de lista, preguntas e identidad de conversación.
+message ThreadListRequest { optional string cursor = 1; }
+message ThreadListResponse {
+  repeated JsonValue data = 1;
+  optional string next_cursor = 2;
+}
+message ThreadQuestionsRequest { string thread_id = 1; }
+message ThreadQuestionsResponse {
+  string thread_id = 1;
+  optional string turn_id = 2;
+  bool pending = 3;
+}
+message ThreadIdRequest { string thread_id = 1; }

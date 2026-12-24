@@ -1,61 +1,61 @@
-// Objetivo: emitir progreso de búsqueda sin almacenar el stream completo.
+// Objetivo: emitir progreso de búsqueda como registros Protobuf delimitados sin almacenar el stream.
 package api
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-)
 
-// readSearchObject mirrors JSON request decoding without requiring a content-type header.
-func readSearchObject(w http.ResponseWriter, r *http.Request) (map[string]json.RawMessage, error) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err != nil {
-		return nil, errors.New("invalid JSON")
-	}
-	var value any
-	if err := json.Unmarshal(data, &value); err != nil {
-		return nil, errors.New("invalid JSON")
-	}
-	object, ok := value.(map[string]any)
-	if !ok || object == nil {
-		return nil, errors.New("search request must be an object")
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
-		return nil, errors.New("invalid JSON")
-	}
-	return raw, nil
-}
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
+	"google.golang.org/protobuf/proto"
+)
 
 type searchStream struct {
 	w                http.ResponseWriter
 	enabled, started bool
+	maxRecordBytes   int64
 }
 
-func (s *searchStream) progress(p searchProgress) error {
+func (s *searchStream) progress(progress searchProgress) error {
 	if !s.enabled {
 		return nil
 	}
-	return s.write(p)
+	record := &protocol.SearchProgress{
+		Results: wireSearchMatches(progress.Results), Total: uint32(progress.Total),
+		Truncated: progress.Truncated, Partial: progress.Partial,
+		SkippedThreads: uint32(progress.SkippedThreads), ScannedThreads: uint32(progress.ScannedThreads),
+		TotalThreads: uint32(progress.TotalThreads), Done: progress.Done,
+	}
+	return s.write(&protocol.SearchStreamRecord{Record: &protocol.SearchStreamRecord_Progress{Progress: record}})
 }
-func (s *searchStream) finish(payload map[string]any) error {
+
+func (s *searchStream) finish(response *protocol.SearchResponse) error {
 	if !s.enabled && !s.started {
 		return nil
 	}
-	payload["done"] = true
-	return s.write(payload)
+	return s.write(&protocol.SearchStreamRecord{Record: &protocol.SearchStreamRecord_Response{Response: response}})
 }
-func (s *searchStream) write(value any) error {
+
+func (s *searchStream) finishError(message string) error {
+	return s.write(&protocol.SearchStreamRecord{Record: &protocol.SearchStreamRecord_Error{Error: &protocol.ApiError{Code: "internal", Message: message}}})
+}
+
+func (s *searchStream) write(record *protocol.SearchStreamRecord) error {
+	maxRecordBytes := s.maxRecordBytes
+	if maxRecordBytes <= 0 {
+		maxRecordBytes = 16 << 20
+	}
+	if int64(proto.Size(record)) > maxRecordBytes {
+		return errors.New("search Protobuf record exceeds configured limit")
+	}
 	if !s.started {
-		s.w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		s.w.Header().Set("Content-Type", protoStreamMediaType)
 		s.w.Header().Set("X-Accel-Buffering", "no")
 		s.w.Header().Set("Cache-Control", "no-store")
 		s.w.WriteHeader(http.StatusOK)
 		s.started = true
 	}
-	if err := json.NewEncoder(s.w).Encode(value); err != nil {
+	if err := protocolstream.WriteDelimitedLimit(s.w, record, maxRecordBytes); err != nil {
 		return err
 	}
 	if flusher, ok := s.w.(http.Flusher); ok {

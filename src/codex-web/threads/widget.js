@@ -1,3 +1,6 @@
+// El indicador se monta antes de que la aplicación inicie su carga de conversaciones.
+threadStatusDomain.mountStartupLoader({ doc: document, win: window, getState: () => typeof state === 'undefined' ? null : state });
+
 // Expone el estado de la sesión seleccionada y alterna organización accesible.
 // Mantiene las fechas completas en atributos accesibles y abrevia visualmente las de hoy.
 (() => {
@@ -53,6 +56,25 @@
     }
   }
   setInterval(renderWorkedDurations, 2000);
+
+  // Muestra el tiempo del turno activo aun antes de que exista una respuesta final.
+  const thinking = document.getElementById('thinking-indicator');
+  if (thinking) {
+    const timer = document.createElement('span');
+    timer.className = 'active-turn-timer';
+    timer.setAttribute('role', 'timer');
+    timer.setAttribute('aria-label', 'Tiempo transcurrido del turno actual');
+    timer.hidden = true;
+    thinking.append(timer);
+    setInterval(() => {
+      if (typeof state === 'undefined' || !state.threadId || typeof cachedThread !== 'function') { timer.hidden = true; return; }
+      const turnId = state.activeTurns.get(state.threadId);
+      const turn = cachedThread(state.threadId, false)?.thread?.turns?.find(item => item.id === turnId);
+      const elapsed = threadStatusDomain.activeTurnElapsed(turn);
+      timer.hidden = elapsed === null;
+      if (elapsed !== null) timer.textContent = `· Trabajando ${threadStatusDomain.formatWorkedDuration(elapsed)}`;
+    }, 1000);
+  }
 })();
 
 const threadStatusWidget = (() => {

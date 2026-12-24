@@ -124,3 +124,58 @@ test('applies another tab disabling the shared preference locally', async () => 
   assert.equal(state.notifications.isEnabled(), false);
   assert.equal(state.toggle.textContent, 'Activar sonidos');
 });
+
+test('two independent browsers reload shared opt-in after local changes', async () => {
+  // Objetivo: aceptar cambios remotos aun después de haber cambiado la preferencia localmente.
+  // Flujo: navegador A activa → B consulta → B desactiva → A vuelve a consultar.
+  let enabled = false;
+  const fetch = async (_path, options = {}) => {
+    if (options.method === 'PUT') enabled = JSON.parse(options.body).enabled;
+    return {ok:true, json:async () => ({enabled})};
+  };
+  const make = () => {
+    const toggle = {setAttribute(){}, disabled:false}, activation = {}, status = {};
+    const notifications = {active:false, unlock(){this.active=true;return Promise.resolve(true)}, disable(){this.active=false}, isEnabled(){return this.active}};
+    return {notifications, toggle, controller:createSoundPreferenceController({notifications,fetch,toggle,activation,status})};
+  };
+  const a = make(), b = make();
+  await a.controller.load(); await b.controller.load();
+  await a.controller.toggle();
+  await b.controller.load();
+  assert.equal(b.toggle.textContent, 'Desactivar sonidos');
+  assert.equal(b.notifications.isEnabled(), false);
+  await b.controller.toggle();
+  await a.controller.load();
+  assert.equal(a.toggle.textContent, 'Activar sonidos');
+  assert.equal(a.notifications.isEnabled(), false);
+});
+
+test('a late database read cannot override a newer sound selection', async () => {
+  // Objetivo: ignorar lecturas anteriores a una acción del usuario.
+  // Flujo: GET pendiente → activar → GET obsoleto → preferencia activada.
+  let finishRead;
+  const toggle = {setAttribute(){}}, activation = {}, status = {};
+  const notifications = {active:false,unlock(){this.active=true;return Promise.resolve(true)},disable(){this.active=false},isEnabled(){return this.active}};
+  const fetch = (_path, options={}) => options.method === 'PUT'
+    ? Promise.resolve({ok:true,json:async()=>({enabled:true})})
+    : new Promise(resolve => {finishRead=resolve});
+  const controller = createSoundPreferenceController({notifications,fetch,toggle,activation,status});
+  const loading = controller.load();
+  await controller.toggle();
+  finishRead({ok:true,json:async()=>({enabled:false})});
+  await loading;
+  assert.equal(toggle.textContent, 'Desactivar sonidos');
+  assert.equal(notifications.isEnabled(), true);
+});
+
+test('saved audio unlocks only on a genuine interaction in the new browser', async () => {
+  // Objetivo: habilitar audio local con preferencia guardada sin simular permiso ni escribir la base.
+  // Flujo: GET true → evento sintético ignorado → interacción real → unlock local.
+  const state = harness({enabled:true});
+  await state.controller.load();
+  assert.equal(await state.controller.activateFromInteraction({isTrusted:false}), false);
+  assert.deepEqual(state.calls, ['GET']);
+  assert.equal(await state.controller.activateFromInteraction({isTrusted:true}), true);
+  assert.deepEqual(state.calls, ['GET','unlock']);
+  assert.equal(state.toggle.attributes['aria-pressed'], 'true');
+});

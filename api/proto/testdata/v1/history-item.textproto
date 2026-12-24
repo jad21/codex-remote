@@ -1,0 +1,19 @@
+item {
+  value {
+    object_value {
+      fields { key: "turnId" value { string_value: "turn-fixture" } }
+      fields {
+        key: "item"
+        value {
+          object_value {
+            fields { key: "type" value { string_value: "agentMessage" } }
+            fields { key: "text" value { string_value: "fixture message" } }
+            fields { key: "opaqueFutureField" value { bool_value: true } }
+          }
+        }
+      }
+      fields { key: "startedAtMs" value { number_json: "1700000000000" } }
+    }
+  }
+  cursor: "cursor-fixture"
+}

@@ -115,6 +115,13 @@ func TestRejectsTraversalUnknownAndUnsupportedMethod(t *testing.T) {
 // Flujo: Register → GET estático mutable/inmutable y service worker → tipos y cabeceras públicas.
 func TestRegisterPreservesPWAAndStaticCacheContract(t *testing.T) {
 	settings := fixture(t)
+	branding := filepath.Join(settings.CustomAssetDir, "branding")
+	if err := os.MkdirAll(branding, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(branding, "manifest.webmanifest"), []byte(`{"name":"Codex"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for name, content := range map[string]string{
 		"manifest.webmanifest":              `{"name":"Codex"}`,
 		"service-worker.js":                 "self.skipWaiting()",
@@ -165,4 +172,39 @@ func fixture(t *testing.T) config.Settings {
 func fixtureHandler(settings config.Settings) *Handler {
 	return &Handler{staticRoot: settings.StaticDir, customRoot: settings.CustomAssetDir,
 		index: "adapted-index", application: "adapted-script"}
+}
+
+// Objetivo: aplicar la paleta local antes de que el CSS pueda pintar la página.
+// Flujo: index adaptado → bootstrap síncrono → primer script → hoja de estilos.
+func TestThemeBootstrapPrecedesStylesheet(t *testing.T) {
+	index := `<head><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"></head>`
+	got, err := injectThemeBootstrap(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := strings.Index(got, `<script src="/codex-web/themes/bootstrap.js"></script>`)
+	legacy := strings.Index(got, `<script src="/static/theme.js"></script>`)
+	css := strings.Index(got, `<link rel="stylesheet" href="/static/style.css">`)
+	if script < 0 || legacy < 0 || css < 0 || script >= legacy || legacy >= css {
+		t.Fatalf("bootstrap not before stylesheet: %s", got)
+	}
+	if _, err := injectThemeBootstrap(`<head></head>`); err == nil {
+		t.Fatal("missing stylesheet must fail explicitly")
+	}
+}
+
+// Objetivo: reemplazar ambos iconos del documento sin modificar la distribución upstream.
+// Flujo: index adaptado → favicon y Apple Touch apuntan a recursos propios.
+func TestBrandingReplacesDocumentIcons(t *testing.T) {
+	index := `<head><link rel="icon" href="/static/icons/app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png"></head><a class="brand-home" href="/"><strong>Codex</strong></a>`
+	got, err := injectBranding(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `/codex-web/branding/favicon-32.png`) || !strings.Contains(got, `/codex-web/branding/apple-touch-icon.png`) || strings.Contains(got, `/static/icons/`) {
+		t.Fatalf("branding not replaced: %s", got)
+	}
+	if _, err := injectBranding(`<head></head>`); err == nil {
+		t.Fatal("missing icon anchors must fail explicitly")
+	}
 }

@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+// Objetivo: representar solo los metadatos de subidas; los bytes siguen multipart sin envoltura.
+message UploadedFile {
+  bool image = 1;
+  string mime = 2;
+  string name = 3;
+  string path = 4;
+  int64 size = 5;
+  string stored_name = 6;
+}
+message UploadResponse { repeated UploadedFile files = 1; }

@@ -1,0 +1,14 @@
+version: 1
+request {
+  id { number_json: "9007199254740993" }
+  method: "thread/item/commandExecution/requestApproval"
+  params {
+    object_value {
+      fields {
+        key: "futureDaemonField"
+        value { array_value { values { null_value: JSON_NULL_VALUE } values { number_json: "1.2300e+42" } } }
+      }
+      fields { key: "threadId" value { string_value: "thread-fixture" } }
+    }
+  }
+}

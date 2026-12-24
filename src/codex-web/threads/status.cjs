@@ -139,5 +139,64 @@ function formatWorkedDuration(milliseconds) {
   return [hours ? `${hours} h` : '', minutes ? `${minutes} min` : '', `${seconds % 60} s`].filter(Boolean).join(' ');
 }
 
-const threadStatusDomain = { threadStatusInfo, headerStatusPresentation, chatOverviewPresentation, groupThreadsByStatus, createThreadGroupingPreference, formatRecentMessageTime, placeMessageTimestamp, formatUserRelativeTime, formatMessageTimeLabel, completedTurnDurations, formatWorkedDuration };
+// La duración en curso se calcula solo a partir del inicio oficial del turno, en segundos Unix.
+function activeTurnElapsed(turn, now = Date.now()) {
+  if (turn?.status !== 'inProgress' || typeof turn.startedAt !== 'number' || !Number.isFinite(turn.startedAt) || turn.startedAt <= 0) return null;
+  const elapsed = now - turn.startedAt * 1000;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
+}
+
+// El indicador no debe ocultar fallos ni mantener la interfaz bloqueada indefinidamente.
+function startupLoadingState({ ready = false, listDone = false, failed = false, timedOut = false } = {}) {
+  if (failed || timedOut) return 'error';
+  return ready && listDone ? 'complete' : 'loading';
+}
+
+// Observa únicamente el primer arranque sin modificar los cuerpos ni las respuestas HTTP.
+function mountStartupLoader({ doc, win, getState }) {
+  if (!doc?.body || typeof win?.fetch !== 'function') return null;
+  const loader = doc.createElement('div');
+  loader.className = 'startup-loader';
+  loader.setAttribute('role', 'status');
+  loader.setAttribute('aria-live', 'polite');
+  loader.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle class="startup-loader-track" cx="24" cy="24" r="18"></circle><circle class="startup-loader-spinner" cx="24" cy="24" r="18"></circle></svg><span>Cargando conversaciones…</span>';
+  doc.body.append(loader);
+  const original = win.fetch;
+  let listDone = false;
+  let finished = false;
+  let connectionAttempted = false;
+  let interval = null;
+  let timeout = null;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    if (interval !== null) win.clearInterval(interval);
+    if (timeout !== null) win.clearTimeout(timeout);
+    if (win.fetch === observeFetch) win.fetch = original;
+    loader.remove();
+  }
+  function observeFetch(input, options) {
+    const path = typeof input === 'string' ? input.split('?')[0] : '';
+    const tracked = path === '/api/config' || path === '/api/threads';
+    let request;
+    try { request = original.apply(this, arguments); }
+    catch (error) { if (tracked) finish(); throw error; }
+    if (tracked) Promise.resolve(request).then((response) => {
+      if (!response.ok) { finish(); return; }
+      if (path === '/api/threads' && (!options?.method || options.method.toUpperCase() === 'POST')) listDone = true;
+    }, () => finish());
+    return request;
+  }
+  win.fetch = observeFetch;
+  interval = win.setInterval(() => {
+    const snapshot = getState();
+    if (snapshot?.connectionStatus === 'connecting') connectionAttempted = true;
+    if (connectionAttempted && snapshot?.connectionStatus === 'offline') { finish(); return; }
+    if (startupLoadingState({ ready: snapshot?.ready, listDone }) === 'complete') finish();
+  }, 100);
+  timeout = win.setTimeout(finish, 20000);
+  return { close: finish };
+}
+
+const threadStatusDomain = { threadStatusInfo, headerStatusPresentation, chatOverviewPresentation, groupThreadsByStatus, createThreadGroupingPreference, formatRecentMessageTime, placeMessageTimestamp, formatUserRelativeTime, formatMessageTimeLabel, completedTurnDurations, formatWorkedDuration, activeTurnElapsed, startupLoadingState, mountStartupLoader };
 if (typeof module !== 'undefined') module.exports = threadStatusDomain;

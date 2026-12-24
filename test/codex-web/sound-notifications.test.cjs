@@ -187,3 +187,19 @@ test('does not let autoplay failure prevent the caller or future events', async 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(errors.length, 1);
 });
+
+test('disabling audio cancels a pending browser unlock', async () => {
+  // Objetivo: una desactivación remota prevalece aunque el desbloqueo local termine después.
+  // Flujo: unlock pendiente → desactivar → reproducción preparada termina → sigue desactivado.
+  const completions = [];
+  class AudioStub {
+    play() { return new Promise(resolve => completions.push(resolve)); }
+    pause() {}
+  }
+  const sound = createSoundNotifications({Audio:AudioStub,completionFile:'/a',questionFile:'/b'});
+  const pending = sound.unlock();
+  sound.disable();
+  completions.forEach(resolve => resolve());
+  assert.equal(await pending, false);
+  assert.equal(sound.isEnabled(), false);
+});

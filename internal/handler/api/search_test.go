@@ -1,9 +1,12 @@
 package api
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -14,6 +17,9 @@ import (
 
 	"github.com/jad21/remoto/internal/config"
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
+	"google.golang.org/protobuf/proto"
 )
 
 type searchClient struct {
@@ -66,23 +72,22 @@ func TestSearchRequestValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name, body string
-		want       string
+		name    string
+		request *protocol.SearchRequest
+		want    string
 	}{
-		{"malformed", `{`, "Expected a JSON search request"},
-		{"array", `[]`, "Search request must be an object"},
-		{"empty query", `{"q":"  "}`, "q is required"},
-		{"limit", `{"q":"x","limit":201}`, "limit must be between 1 and 200"},
-		{"date", `{"q":"x","from":"2026-02-30"}`, "from must be a valid date"},
-		{"timezone", `{"q":"x","timezone":"No/Such_Zone"}`, "timezone must be a valid IANA time zone"},
-		{"range", `{"q":"x","from":"2026-02-02","to":"2026-02-01"}`, "from must not be after to"},
+		{"empty query", &protocol.SearchRequest{Q: "  "}, "q is required"},
+		{"limit", &protocol.SearchRequest{Q: "x", Limit: proto.Uint32(201)}, "limit must be between 1 and 200"},
+		{"date", &protocol.SearchRequest{Q: "x", From: proto.String("2026-02-30")}, "from must be a valid date"},
+		{"timezone", &protocol.SearchRequest{Q: "x", Timezone: "No/Such_Zone"}, "timezone must be a valid IANA time zone"},
+		{"range", &protocol.SearchRequest{Q: "x", From: proto.String("2026-02-02"), To: proto.String("2026-02-01")}, "from must not be after to"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodPost, "/api/search", strings.NewReader(tc.body))
-			req.Header.Set("Content-Type", "application/json")
+			req := newProtoTestRequest(t, http.MethodPost, "/api/search", tc.request)
 			res := httptest.NewRecorder()
 			mux.ServeHTTP(res, req)
-			if res.Code != 400 || !strings.Contains(res.Body.String(), tc.want) {
+			var response protocol.ApiError
+			if err := proto.Unmarshal(res.Body.Bytes(), &response); err != nil || res.Code != 400 || !strings.Contains(response.GetMessage(), tc.want) {
 				t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 			}
 		})
@@ -92,11 +97,11 @@ func TestSearchRequestValidation(t *testing.T) {
 	}
 }
 
-// Objetivo: conservar filtrado por zona horaria, orden, un resultado por conversación y el formato NDJSON.
+// Objetivo: conservar filtrado por zona horaria, orden, progreso y resultado en stream Protobuf.
 // ```mermaid
 // flowchart LR
 //
-//	ListThreads --> ReadHistory --> Match --> StreamProgress --> FinalRecord
+//	ListThreads --> ReadHistory --> Match --> ProtobufProgress --> ProtobufFinal
 //
 // ```
 func TestSearchStreamsSortedConversationMatches(t *testing.T) {
@@ -109,39 +114,35 @@ func TestSearchStreamsSortedConversationMatches(t *testing.T) {
 	if err := RegisterSearch(mux, config.Settings{}, searchConnector{client: client}); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/search", strings.NewReader(`{"q":"query","sort":"oldest","timezone":"UTC","limit":10}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/x-ndjson")
+	req := newProtoTestRequest(t, http.MethodPost, "/api/search", &protocol.SearchRequest{Q: "query", Sort: "oldest", Timezone: "UTC", Limit: proto.Uint32(10)})
+	req.Header.Set("Accept", protoStreamMediaType)
 	res := httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
-	if res.Code != 200 || !strings.Contains(res.Header().Get("Content-Type"), "application/x-ndjson") {
+	if res.Code != 200 || res.Header().Get("Content-Type") != protoStreamMediaType {
 		t.Fatalf("status=%d headers=%v body=%s", res.Code, res.Header(), res.Body.String())
 	}
-	lines := strings.Split(strings.TrimSpace(res.Body.String()), "\n")
-	if len(lines) < 2 {
+	reader := bufio.NewReader(bytes.NewReader(res.Body.Bytes()))
+	var records []*protocol.SearchStreamRecord
+	for {
+		record := new(protocol.SearchStreamRecord)
+		err := protocolstream.ReadDelimited(reader, record, 1<<20)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		records = append(records, record)
+	}
+	if len(records) < 2 {
 		t.Fatalf("expected progress and final records: %s", res.Body.String())
 	}
-	var progress map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(lines[0]), &progress); err != nil {
-		t.Fatal(err)
+	progress := records[0].GetProgress()
+	if progress == nil || len(progress.GetResults()) != 0 {
+		t.Fatalf("progress=%#v", progress)
 	}
-	if string(progress["results"]) != "[]" {
-		t.Fatalf("empty progress results must be an array, got %s", progress["results"])
-	}
-	var final struct {
-		Results []struct {
-			ThreadID    string `json:"threadId"`
-			Role        string `json:"role"`
-			MatchedText string `json:"matchedText"`
-		} `json:"results"`
-		Total    int    `json:"total"`
-		Done     bool   `json:"done"`
-		Timezone string `json:"timezone"`
-	}
-	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &final); err != nil {
-		t.Fatal(err)
-	}
-	if !final.Done || final.Total != 2 || len(final.Results) != 2 || final.Results[0].ThreadID != "a" || final.Results[0].Role != "user" || final.Results[0].MatchedText != "query" || final.Timezone != "UTC" {
+	final := records[len(records)-1].GetResponse()
+	if final == nil || final.GetTotal() != 2 || len(final.GetResults()) != 2 || final.GetResults()[0].GetThreadId() != "a" || final.GetResults()[0].GetRole() != "user" || final.GetResults()[0].GetMatchedText() != "query" || final.GetTimezone() != "UTC" {
 		t.Fatalf("unexpected final result: %+v", final)
 	}
 	if !client.closed {
@@ -316,16 +317,17 @@ func TestSearchFullUnicodeCaseFoldExpansion(t *testing.T) {
 //	Open -->|unavailable| 503
 //
 // ```
-func TestSearchLegacyJSONAndUnavailableBackend(t *testing.T) {
+func TestSearchProtobufResponseAndUnavailableBackend(t *testing.T) {
 	client := &searchClient{responses: map[string][]json.RawMessage{"thread/list:page": {json.RawMessage(`{"data":[],"nextCursor":null}`)}}}
 	mux := http.NewServeMux()
 	if err := RegisterSearch(mux, config.Settings{}, searchConnector{client: client}); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/search", strings.NewReader(`{"q":"needle"}`))
+	req := newProtoTestRequest(t, http.MethodPost, "/api/search", &protocol.SearchRequest{Q: "needle"})
 	res := httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
-	if res.Code != http.StatusOK || !strings.Contains(res.Header().Get("Content-Type"), "application/json") || !strings.Contains(res.Body.String(), `"timezone":"UTC"`) {
+	var searchResponse protocol.SearchResponse
+	if err := proto.Unmarshal(res.Body.Bytes(), &searchResponse); err != nil || res.Code != http.StatusOK || res.Header().Get("Content-Type") != protoMediaType || searchResponse.GetTimezone() != "UTC" {
 		t.Fatalf("status=%d headers=%v body=%s", res.Code, res.Header(), res.Body.String())
 	}
 
@@ -333,10 +335,11 @@ func TestSearchLegacyJSONAndUnavailableBackend(t *testing.T) {
 	if err := RegisterSearch(mux, config.Settings{}, searchConnector{err: errors.New("offline")}); err != nil {
 		t.Fatal(err)
 	}
-	req = httptest.NewRequest(http.MethodPost, "/api/search", strings.NewReader(`{"q":"needle"}`))
+	req = newProtoTestRequest(t, http.MethodPost, "/api/search", &protocol.SearchRequest{Q: "needle"})
 	res = httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
-	if res.Code != http.StatusBadGateway || !strings.Contains(res.Body.String(), "Could not search chat history") {
+	var errorResponse protocol.ApiError
+	if err := proto.Unmarshal(res.Body.Bytes(), &errorResponse); err != nil || res.Code != http.StatusBadGateway || !strings.Contains(errorResponse.GetMessage(), "Could not search chat history") {
 		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 	}
 
@@ -344,10 +347,11 @@ func TestSearchLegacyJSONAndUnavailableBackend(t *testing.T) {
 	if err := RegisterSearch(mux, config.Settings{}, searchConnector{err: errors.New("CODEX_APP_SERVER_URL must begin with ws:// or wss://")}); err != nil {
 		t.Fatal(err)
 	}
-	req = httptest.NewRequest(http.MethodPost, "/api/search", strings.NewReader(`{"q":"needle"}`))
+	req = newProtoTestRequest(t, http.MethodPost, "/api/search", &protocol.SearchRequest{Q: "needle"})
 	res = httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
-	if res.Code != http.StatusServiceUnavailable || !strings.Contains(res.Body.String(), "Codex backend is unavailable") {
+	errorResponse.Reset()
+	if err := proto.Unmarshal(res.Body.Bytes(), &errorResponse); err != nil || res.Code != http.StatusServiceUnavailable || !strings.Contains(errorResponse.GetMessage(), "Codex backend is unavailable") {
 		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 	}
 }

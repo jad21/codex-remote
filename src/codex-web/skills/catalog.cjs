@@ -17,7 +17,7 @@ function skillsForCwd(result, cwd) {
 function filterSkills(skills, query) {
   const needle = typeof query === 'string' ? query.trim().toLocaleLowerCase() : '';
   if (!needle) return [...skills];
-  return skills.filter((skill) => `${skill.name} ${skill.description}`.toLocaleLowerCase().includes(needle));
+  return skills.filter((skill) => `${skill.name} ${skill.displayName || ''} ${skill.description}`.toLocaleLowerCase().includes(needle));
 }
 
 // Construye inserción segura y una nueva posición para restaurar el cursor.

@@ -1,0 +1,11 @@
+/* Objetivo: mantener seis campos accesibles, legibles y utilizables en pantallas estrechas. */
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: #151515; color: #f4f4f4; font: 16px system-ui, sans-serif; }
+.card { width: min(100%, 410px); padding: 2rem; border: 1px solid #555; border-radius: 16px; background: #202020; }
+h1 { margin-top: 0; font-size: 1.5rem; }
+p { color: #c7c7c7; }
+.digits { display: flex; justify-content: space-between; gap: .4rem; margin: 1.5rem 0; }
+.digits input { width: min(3.1rem, 15vw); height: 3.7rem; text-align: center; font-size: 1.5rem; border-radius: 8px; border: 1px solid #888; background: #111; color: #fff; }
+.digits input:focus { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+button { padding: .8rem 1rem; border: 0; border-radius: 8px; background: #b9d1ff; color: #101820; font: inherit; font-weight: 700; }
+.error { min-height: 1.5rem; color: #ffb4ab; }

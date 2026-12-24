@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/service/themes"
 )
 
@@ -14,6 +15,10 @@ func registerThemeCatalog(mux *http.ServeMux, customAssetDir string) {
 			responseError(w, http.StatusServiceUnavailable, "Theme catalog unavailable; using the built-in dark theme")
 			return
 		}
-		writeJSON(w, http.StatusOK, catalog)
+		response := &protocol.ThemesResponse{InvalidCount: uint32(catalog.InvalidCount), Fallback: catalog.Fallback, Themes: make([]*protocol.ThemeInfo, 0, len(catalog.Themes))}
+		for _, theme := range catalog.Themes {
+			response.Themes = append(response.Themes, &protocol.ThemeInfo{Id: theme.ID, Name: theme.Name, Mode: theme.Mode, Colors: theme.Colors})
+		}
+		_ = writeProtoResponse(w, http.StatusOK, response)
 	})
 }

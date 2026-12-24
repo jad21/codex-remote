@@ -18,36 +18,47 @@ import (
 var immutableAsset = regexp.MustCompile(`^/static/vendor/(?:[\w-]+-[0-9a-f]{16}\.(?:js|css)|fonts/[\w-]+-[A-Z0-9]{8}\.(?:woff2?|ttf))$`)
 
 var customAssets = map[string]string{
-	"agents/dismiss.js":            "agents/dismiss.cjs",
-	"agents/transitions.js":        "agents/transitions.cjs",
-	"agents/widget.js":             "agents/widget.js",
-	"composer/widget.js":           "composer/widget.js",
-	"context/usage.js":             "context/usage.cjs",
-	"context/widget.js":            "context/widget.js",
-	"grouping.js":                  "grouping.cjs",
-	"images/preview.js":            "images/preview.cjs",
-	"queue/model.js":               "queue/model.cjs",
-	"queue/widget.js":              "queue/widget.js",
-	"questions/model.js":           "questions/model.cjs",
-	"questions/widget.js":          "questions/widget.js",
-	"skills/catalog.js":            "skills/catalog.cjs",
-	"skills/widget.js":             "skills/widget.js",
-	"sound/notifications.js":       "sound/notifications.cjs",
-	"themes/model.js":              "themes/model.cjs",
-	"themes/widget.js":             "themes/widget.js",
-	"threads/navigation.js":        "threads/navigation.cjs",
-	"threads/settings.js":          "threads/settings.cjs",
-	"threads/activity.js":          "threads/activity.cjs",
-	"threads/activity-dom.js":      "threads/activity-dom.cjs",
-	"threads/status.js":            "threads/status.cjs",
-	"threads/subagents-widget.js":  "threads/subagents-widget.js",
-	"threads/subagents.js":         "threads/subagents.cjs",
-	"threads/title-widget.js":      "threads/title-widget.js",
-	"threads/title.js":             "threads/title.cjs",
-	"threads/widget.js":            "threads/widget.js",
-	"workspaces.css":               "workspaces.css",
-	"assets/notification-beep.ogg": "assets/notification-beep.ogg",
-	"assets/question-beep.ogg":     "assets/question-beep.ogg",
+	"agents/dismiss.js":             "agents/dismiss.cjs",
+	"agents/transitions.js":         "agents/transitions.cjs",
+	"agents/widget.js":              "agents/widget.js",
+	"auth/widget.js":                "auth/widget.js",
+	"auth/login.js":                 "auth/login.js",
+	"auth/login.css":                "auth/login.css",
+	"composer/widget.js":            "composer/widget.js",
+	"context/usage.js":              "context/usage.cjs",
+	"context/widget.js":             "context/widget.js",
+	"grouping.js":                   "grouping.cjs",
+	"images/preview.js":             "images/preview.cjs",
+	"protocol/runtime.js":           "protocol/vendor/protobuf.min.js",
+	"protocol/generated.js":         "protocol/generated/codex-web-proto.min.js",
+	"protocol/client.js":            "protocol/client.cjs",
+	"queue/model.js":                "queue/model.cjs",
+	"queue/widget.js":               "queue/widget.js",
+	"questions/model.js":            "questions/model.cjs",
+	"questions/widget.js":           "questions/widget.js",
+	"skills/catalog.js":             "skills/catalog.cjs",
+	"skills/widget.js":              "skills/widget.js",
+	"sound/notifications.js":        "sound/notifications.cjs",
+	"themes/model.js":               "themes/model.cjs",
+	"themes/bootstrap.js":           "themes/bootstrap.js",
+	"branding/favicon-32.png":       "branding/favicon-32.png",
+	"branding/apple-touch-icon.png": "branding/apple-touch-icon.png",
+	"branding/icon-192.png":         "branding/icon-192.png",
+	"branding/icon-512.png":         "branding/icon-512.png",
+	"themes/widget.js":              "themes/widget.js",
+	"threads/navigation.js":         "threads/navigation.cjs",
+	"threads/settings.js":           "threads/settings.cjs",
+	"threads/activity.js":           "threads/activity.cjs",
+	"threads/activity-dom.js":       "threads/activity-dom.cjs",
+	"threads/status.js":             "threads/status.cjs",
+	"threads/subagents-widget.js":   "threads/subagents-widget.js",
+	"threads/subagents.js":          "threads/subagents.cjs",
+	"threads/title-widget.js":       "threads/title-widget.js",
+	"threads/title.js":              "threads/title.cjs",
+	"threads/widget.js":             "threads/widget.js",
+	"workspaces.css":                "workspaces.css",
+	"assets/notification-beep.ogg":  "assets/notification-beep.ogg",
+	"assets/question-beep.ogg":      "assets/question-beep.ogg",
 }
 
 // Handler serves upstream static files and explicit local browser resources.
@@ -56,6 +67,7 @@ type Handler struct {
 	customRoot  string
 	index       string
 	application string
+	authEnabled bool
 }
 
 // New validates and resolves resource roots before any route is registered.
@@ -80,18 +92,65 @@ func New(settings config.Settings) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	index, err = injectThemeBootstrap(index)
+	if err != nil {
+		return nil, err
+	}
+	index, err = injectBranding(index)
+	if err != nil {
+		return nil, err
+	}
+	if settings.AccessCode != "" {
+		index, err = injectAuthWidget(index)
+		if err != nil {
+			return nil, err
+		}
+	}
 	application, err := AdaptScript(string(upstreamApp))
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{staticRoot: staticRoot, customRoot: customRoot, index: index, application: application}, nil
+	return &Handler{staticRoot: staticRoot, customRoot: customRoot, index: index, application: application, authEnabled: settings.AccessCode != ""}, nil
+}
+
+// injectBranding utiliza los iconos propios sin modificar el HTML del proveedor.
+func injectBranding(index string) (string, error) {
+	const favicon = `<link rel="icon" href="/static/icons/app-icon.svg" type="image/svg+xml">`
+	const apple = `<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">`
+	const brand = `<a class="brand-home" href="/"><strong>Codex</strong></a>`
+	if strings.Count(index, favicon) != 1 || strings.Count(index, apple) != 1 || strings.Count(index, brand) != 1 {
+		return "", errors.New("branding icon anchors are unavailable")
+	}
+	index = strings.Replace(index, favicon, `<link rel="icon" href="/codex-web/branding/favicon-32.png" type="image/png" sizes="32x32">`, 1)
+	index = strings.Replace(index, apple, `<link rel="apple-touch-icon" sizes="180x180" href="/codex-web/branding/apple-touch-icon.png">`, 1)
+	// Objetivo: mostrar la misma identidad en el menú sin duplicar el nombre accesible.
+	return strings.Replace(index, brand, `<a class="brand-home" href="/"><img class="brand-icon" src="/codex-web/branding/favicon-32.png" width="24" height="24" alt=""><strong>Codex</strong></a>`, 1), nil
+}
+
+func injectAuthWidget(index string) (string, error) {
+	const anchor = "</body>"
+	if strings.Count(index, anchor) != 1 {
+		return "", errors.New("authentication widget anchor is unavailable")
+	}
+	script := `<script src="/codex-web/auth/widget.js" defer></script>` + "\n"
+	return strings.Replace(index, anchor, script+anchor, 1), nil
+}
+
+// injectThemeBootstrap aplica la paleta local antes del primer script sin modificar el proveedor.
+func injectThemeBootstrap(index string) (string, error) {
+	const legacyTheme = `<script src="/static/theme.js"></script>`
+	const stylesheet = `<link rel="stylesheet" href="/static/style.css">`
+	if strings.Count(index, legacyTheme) != 1 || strings.Count(index, stylesheet) != 1 || strings.Index(index, legacyTheme) > strings.Index(index, stylesheet) {
+		return "", errors.New("theme bootstrap anchors are unavailable")
+	}
+	return strings.Replace(index, legacyTheme, `<script src="/codex-web/themes/bootstrap.js"></script>`+"\n    "+legacyTheme, 1), nil
 }
 
 // Register exposes the browser resource contract on a standard HTTP mux.
 func Register(mux *http.ServeMux, handler *Handler) {
 	mux.Handle("GET /{$}", http.HandlerFunc(handler.serveIndex))
 	mux.Handle("GET /thread/{id}", handler)
-	mux.Handle("GET /manifest.webmanifest", handler.fixedStatic("manifest.webmanifest"))
+	mux.Handle("GET /manifest.webmanifest", handler)
 	mux.Handle("GET /service-worker.js", handler.fixedStatic("service-worker.js"))
 	mux.Handle("GET /static/{path...}", handler)
 	mux.Handle("GET /codex-web/{path...}", handler)
@@ -109,7 +168,9 @@ func (handler *Handler) ServeHTTP(w http.ResponseWriter, request *http.Request) 
 	case validThreadPagePath(request.URL.Path):
 		handler.serveIndex(w, request)
 	case request.URL.Path == "/manifest.webmanifest":
-		handler.fixedStatic("manifest.webmanifest").ServeHTTP(w, request)
+		if !handler.serveFile(w, request, handler.customRoot, "branding/manifest.webmanifest", false) {
+			http.NotFound(w, request)
+		}
 	case request.URL.Path == "/service-worker.js":
 		handler.fixedStatic("service-worker.js").ServeHTTP(w, request)
 	case strings.HasPrefix(request.URL.Path, "/static/"):
@@ -131,6 +192,10 @@ func validThreadPagePath(value string) bool {
 }
 
 func (handler *Handler) serveIndex(w http.ResponseWriter, request *http.Request) {
+	if handler.authEnabled {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
 	handler.serveBytes(w, request, "index.html", []byte(handler.index))
 }
 

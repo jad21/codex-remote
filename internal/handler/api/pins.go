@@ -2,11 +2,11 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"unicode/utf8"
 
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/repository/pins"
 )
 
@@ -18,45 +18,42 @@ func (s service) getPins(w http.ResponseWriter, _ *http.Request) {
 		responseError(w, http.StatusServiceUnavailable, "Pinned conversations could not be saved or loaded")
 		return
 	}
-	writeJSON(w, http.StatusOK, snapshot)
+	writePinSnapshot(w, snapshot)
 }
 
 func (s service) updatePin(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		writeBodyError(w, err, "Expected application/json", "Invalid JSON")
+	request := new(protocol.PinUpdateRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		writeProtoRequestError(w, err, "Invalid pinned conversation request")
 		return
 	}
-	var threadID string
-	var pinned bool
-	if json.Unmarshal(body["threadId"], &threadID) != nil || !validPinID(threadID) || json.Unmarshal(body["pinned"], &pinned) != nil || string(body["pinned"]) != "true" && string(body["pinned"]) != "false" {
+	threadID := request.GetThreadId()
+	if !validPinID(threadID) || request.Pinned == nil {
 		responseError(w, http.StatusBadRequest, "Expected a conversation ID and pinned boolean")
 		return
 	}
-	snapshot, err := s.pins.Snapshot(nil, map[string]bool{threadID: pinned})
+	snapshot, err := s.pins.Snapshot(nil, map[string]bool{threadID: request.GetPinned()})
 	if err != nil {
 		responseError(w, http.StatusServiceUnavailable, "Pinned conversations could not be saved or loaded")
 		return
 	}
 	s.broadcastPins(snapshot)
-	writeJSON(w, http.StatusOK, snapshot)
+	writePinSnapshot(w, snapshot)
 }
 
 func (s service) migratePins(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		writeBodyError(w, err, "Expected application/json", "Invalid JSON")
+	request := new(protocol.PinMigrationRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		writeProtoRequestError(w, err, "Invalid pinned conversation import")
 		return
 	}
-	var rawIDs []json.RawMessage
-	if json.Unmarshal(body["threadIds"], &rawIDs) != nil || len(rawIDs) > maxPinImportIDs {
+	if len(request.GetThreadIds()) > maxPinImportIDs {
 		responseError(w, http.StatusBadRequest, "Invalid pinned conversation IDs")
 		return
 	}
-	ids := make([]string, 0, len(rawIDs))
-	for _, raw := range rawIDs {
-		var id string
-		if json.Unmarshal(raw, &id) != nil || !validPinID(id) {
+	ids := make([]string, 0, len(request.GetThreadIds()))
+	for _, id := range request.GetThreadIds() {
+		if !validPinID(id) {
 			responseError(w, http.StatusBadRequest, "Invalid pinned conversation IDs")
 			return
 		}
@@ -68,7 +65,11 @@ func (s service) migratePins(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.broadcastPins(snapshot)
-	writeJSON(w, http.StatusOK, snapshot)
+	writePinSnapshot(w, snapshot)
+}
+
+func writePinSnapshot(w http.ResponseWriter, snapshot pins.Snapshot) {
+	_ = writeProtoResponse(w, http.StatusOK, &protocol.PinsResponse{StoreId: snapshot.StoreID, Revision: snapshot.Revision, ThreadIds: snapshot.ThreadIDs})
 }
 
 func (s service) broadcastPins(snapshot pins.Snapshot) {

@@ -1,14 +1,15 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/jad21/remoto/internal/config"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/repository/pins"
+	"google.golang.org/protobuf/proto"
 )
 
 // Objetivo: preservar revisión/store ID y rechazo de formularios en el API de pins.
@@ -24,11 +25,12 @@ func TestPinsExposeSnapshotAndRequireJSONWrites(t *testing.T) {
 	}
 	get := httptest.NewRecorder()
 	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/pins", nil))
-	if get.Code != http.StatusOK {
+	var initial protocol.PinsResponse
+	if err := proto.Unmarshal(get.Body.Bytes(), &initial); err != nil || get.Code != http.StatusOK {
 		t.Fatalf("GET status=%d", get.Code)
 	}
-	if get.Header().Get("Vary") != "" {
-		t.Fatalf("pins should not vary by Accept-Encoding: %q", get.Header().Get("Vary"))
+	if get.Header().Get("Vary") != "Accept-Encoding" {
+		t.Fatalf("protobuf pins responses should vary by Accept-Encoding: %q", get.Header().Get("Vary"))
 	}
 	form := httptest.NewRequest(http.MethodPut, "/api/pins", strings.NewReader(`{"threadId":"thread-1","pinned":true}`))
 	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -37,20 +39,18 @@ func TestPinsExposeSnapshotAndRequireJSONWrites(t *testing.T) {
 	if unsupported.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("form status=%d", unsupported.Code)
 	}
-	request := httptest.NewRequest(http.MethodPut, "/api/pins", strings.NewReader(`{"threadId":"thread-1","pinned":true}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPut, "/api/pins", &protocol.PinUpdateRequest{ThreadId: "thread-1", Pinned: proto.Bool(true)})
 	updated := httptest.NewRecorder()
 	handler.ServeHTTP(updated, request)
 	if updated.Code != http.StatusOK {
 		t.Fatalf("PUT status=%d body=%s", updated.Code, updated.Body)
 	}
-	var body pins.Snapshot
-	if err := json.Unmarshal(updated.Body.Bytes(), &body); err != nil || body.Revision != 1 || len(body.ThreadIDs) != 1 {
+	var body protocol.PinsResponse
+	if err := proto.Unmarshal(updated.Body.Bytes(), &body); err != nil || body.GetRevision() != 1 || len(body.GetThreadIds()) != 1 {
 		t.Fatalf("snapshot=%s err=%v", updated.Body, err)
 	}
 	post := httptest.NewRecorder()
-	postRequest := httptest.NewRequest(http.MethodPost, "/api/pins", strings.NewReader(`{"threadId":"thread-2","pinned":true}`))
-	postRequest.Header.Set("Content-Type", "application/json")
+	postRequest := newProtoTestRequest(t, http.MethodPost, "/api/pins", &protocol.PinUpdateRequest{ThreadId: "thread-2", Pinned: proto.Bool(true)})
 	handler.ServeHTTP(post, postRequest)
 	if post.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST /api/pins should not be registered; status=%d", post.Code)

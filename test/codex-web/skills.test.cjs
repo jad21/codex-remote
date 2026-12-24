@@ -31,3 +31,10 @@ test('inserta skills con namespace', () => {
     value:'texto $audiogen:generate-audio ', start:31, end:31,
   });
 });
+
+// Objetivo: permitir encontrar una skill por el nombre mostrado, no solo por su identificador interno.
+// Flujo: nombre visible → búsqueda sin mayúsculas → resultado correspondiente.
+test('filters skills by their displayed name', () => {
+  const skills = [{name:'arch-go',displayName:'Arquitectura Go',description:'Diseño de paquetes'}];
+  assert.deepEqual(filterSkills(skills, 'arquitectura'), skills);
+});

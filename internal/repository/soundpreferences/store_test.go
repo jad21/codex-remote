@@ -157,3 +157,39 @@ func TestNewRequiresAbsoluteDirectory(t *testing.T) {
 		t.Fatal("relative state directory was accepted")
 	}
 }
+
+// Objetivo: compartir tema sin alterar sonido ni sobrescribir una migración ya realizada.
+// Flujo: sin tema → migración → actualización → migración tardía ignorada → reapertura.
+func TestThemePreferencePersistsAndMigratesOnce(t *testing.T) {
+	dir := t.TempDir()
+	store, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial, err := store.GetTheme()
+	if err != nil || initial.Theme != nil {
+		t.Fatalf("initial=%+v err=%v", initial, err)
+	}
+	if _, err := store.Set(models.SoundPreference{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTheme("monokai", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetTheme("system", false); err != nil {
+		t.Fatal(err)
+	}
+	result, err := store.SetTheme("dark", true)
+	if err != nil || result.Theme == nil || *result.Theme != "system" {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	reopened, _ := New(dir)
+	saved, err := reopened.GetTheme()
+	if err != nil || saved.Theme == nil || *saved.Theme != "system" {
+		t.Fatalf("saved=%+v err=%v", saved, err)
+	}
+	sound, err := reopened.Get()
+	if err != nil || !sound.Enabled {
+		t.Fatalf("sound=%+v err=%v", sound, err)
+	}
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@jad21/codex-web-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned test tooling for Codex Web browser and protocol integration tests",
+  "scripts": {
+    "test:browser": "node --test go-browser/*.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

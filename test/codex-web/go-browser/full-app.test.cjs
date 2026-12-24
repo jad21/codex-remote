@@ -1,0 +1,168 @@
+// Objetivo: validar la app Go real en Chrome móvil/escritorio con daemon WebSocket sintético.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+global.protobuf = require('../../../src/codex-web/protocol/vendor/protobuf.min.js');
+require('../../../src/codex-web/protocol/generated/codex-web-proto.js');
+require('../../../src/codex-web/protocol/client.cjs');
+const protocolClient = global.CodexWebProtocolClient;
+
+const root = path.resolve(__dirname, '../../..');
+function port() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => { const assigned = server.address().port; server.close(() => resolve(assigned)); });
+  });
+}
+
+function browserExecutable() {
+  const configured = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  if (configured) {
+    if (!fs.existsSync(configured)) throw new Error('PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH does not exist');
+    return configured;
+  }
+  const names = os.platform() === 'win32' ? ['chrome.exe', 'chromium.exe'] : ['google-chrome', 'chromium', 'chromium-browser', 'chrome'];
+  for (const directory of (process.env.PATH || '').split(path.delimiter)) {
+    for (const name of names) {
+      const candidate = path.join(directory, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
+test('la aplicación completa mantiene protocolo, borrador y reconexión en móvil y desktop', { timeout: 120000 }, async (t) => {
+  const listenPort = await port();
+  const server = spawn('go', ['run', '-mod=mod', './test/codex-web/go-browser'], {
+    cwd: root, env: { ...process.env, BROWSER_FIXTURE_PORT: String(listenPort), GOCACHE: process.env.GOCACHE || '/tmp/remoto-go-cache' },
+    stdio: 'ignore', detached: true,
+  });
+  t.after(() => { try { process.kill(-server.pid, 'SIGTERM'); } catch {} });
+  const base = `http://127.0.0.1:${listenPort}`;
+  const deadline = Date.now() + 60000;
+  let ready = false;
+  while (Date.now() < deadline && server.exitCode === null) {
+    try { if ((await fetch(`${base}/healthz`)).ok) { ready = true; break; } } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  assert.ok(ready, 'synthetic Go app must be ready');
+
+  const browser = await chromium.launch({ executablePath: browserExecutable(), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  t.after(() => browser.close());
+  for (const width of [390, 1280]) {
+    const qrContext = await browser.newContext({ viewport: { width, height: 900 } });
+    const qrPage = await qrContext.newPage();
+    await qrPage.goto(`${base}/#code=000042`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await qrPage.waitForSelector('#prompt', { timeout: 15000 });
+    assert.equal(new URL(qrPage.url()).hash, '', `QR code fragment is removed at ${width}px`);
+    assert.equal(await qrPage.locator('#access-form').count(), 0, `QR session authorizes automatically at ${width}px`);
+    const remembered = (await qrContext.cookies()).find((cookie) => cookie.name === 'codex_web_session');
+    assert.ok(remembered?.httpOnly && remembered.expires > Date.now() / 1000, `HTTP-only session cookie is issued at ${width}px`);
+    await qrPage.reload({ waitUntil: 'domcontentloaded' });
+    await qrPage.waitForSelector('#prompt', { timeout: 15000 });
+    assert.equal(await qrPage.locator('#access-form').count(), 0, `remembered QR session survives navigation at ${width}px`);
+    await qrPage.getByRole('button', { name: /cerrar sesión/i }).click();
+    await qrPage.waitForSelector('#access-form', { timeout: 10000 });
+    assert.equal((await qrContext.cookies()).some((cookie) => cookie.name === 'codex_web_session'), false, `logout revokes the remembered cookie at ${width}px`);
+    await qrContext.close();
+
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    let appSocketCount = 0;
+    const pageErrors = [];
+    const consoleErrors = [];
+    const failedResponses = [];
+    page.on('websocket', () => { appSocketCount += 1; });
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`); });
+    const socketDiagnostics = [];
+    let resolveSocketReady;
+    const socketReady = new Promise((resolve) => { resolveSocketReady = resolve; });
+    page.on('websocket', (socket) => {
+      socketDiagnostics.push(`open ${socket.url()}`);
+      const summarize = (direction, frame) => {
+        const bytes = Buffer.isBuffer(frame.payload) || ArrayBuffer.isView(frame.payload)
+          ? new Uint8Array(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength)
+          : frame.payload instanceof ArrayBuffer ? new Uint8Array(frame.payload)
+            : typeof frame.payload === 'string' ? new Uint8Array(Buffer.from(frame.payload, 'binary')) : null;
+        try {
+          const message = bytes ? protocolClient.decodeRPC(bytes) : JSON.parse(String(frame.payload));
+          socketDiagnostics.push(`${direction} ${message.method || (message.result !== undefined ? 'result' : message.error ? 'error' : 'event')} id=${message.id ?? 'none'}`);
+          if (direction === 'received' && message.id === 1 && message.result !== undefined) resolveSocketReady();
+        } catch {
+          socketDiagnostics.push(`${direction} undecoded bytes=${bytes?.byteLength ?? String(frame.payload ?? '').length}`);
+        }
+      };
+      socket.on('framesent', (frame) => summarize('sent', frame));
+      socket.on('framereceived', (frame) => summarize('received', frame));
+      socket.on('socketerror', (error) => socketDiagnostics.push(`error ${error}`));
+      socket.on('close', () => socketDiagnostics.push('closed'));
+    });
+    await page.goto(`${base}/#code=000042`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.locator('#prompt').waitFor({ state: 'visible' });
+    if (width <= 760) await page.locator('#menu').click();
+    const threadLink = page.locator('#threads a').filter({ hasText: 'Browser fixture' });
+    await threadLink.waitFor({ state: 'visible', timeout: 15000 });
+    const appStateBeforeOpen = await page.evaluate(() => eval('({ready: state.ready, threadId: state.threadId, chunk: state.historyChunkBytes, connected: state.connectionStatus, notice: document.querySelector("#notice")?.textContent})'));
+    await threadLink.click();
+    await page.waitForURL('**/thread/thread-fixture', { timeout: 10000 });
+    const appStateAfterOpen = await page.evaluate(() => eval('({ready: state.ready, threadId: state.threadId, chunk: state.historyChunkBytes, connected: state.connectionStatus, notice: document.querySelector("#notice")?.textContent})'));
+    try {
+      await page.locator('#messages').getByText('fixture-history', { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
+    } catch (error) {
+      throw new Error(`${error.message}; before=${JSON.stringify(appStateBeforeOpen)}; after=${JSON.stringify(appStateAfterOpen)}; messages=${await page.locator('#messages').innerText()}; pageErrors=${pageErrors.join(' | ')}; consoleErrors=${consoleErrors.join(' | ')}; failedResponses=${failedResponses.join(' | ')}; sockets=${socketDiagnostics.join(' | ')}`);
+    }
+    const question = page.locator('#pending-questions-list .pending-question').filter({ hasText: 'Fixture question' });
+    try { await question.waitFor({ state: 'visible', timeout: 15000 }); }
+    catch (error) {
+      throw new Error(`${error.message}; pendingQuestions=${await page.locator('#pending-questions').innerText()}; threadStatus=${JSON.stringify(await page.evaluate(() => eval('({active: [...state.activeTurns], turns: state.threadCache.get(state.threadId)?.thread.turns})')))}; sockets=${socketDiagnostics.join(' | ')}`);
+    }
+    assert.equal(await page.locator('#pending-questions').isVisible(), true, `unanswered question is rendered at ${width}px`);
+    await page.locator('#prompt').fill('draft-survives-reconnect-fixture');
+
+    if (width <= 760) await page.locator('#menu').click();
+    await page.locator('#search-chats').click();
+    await page.locator('#search-query').fill('fixture-search');
+    await page.locator('#search-submit').click();
+    const searchResult = page.locator('#search-results .search-result-button').filter({ hasText: 'fixture-search' }).first();
+    try { await searchResult.waitFor({ state: 'visible', timeout: 15000 }); }
+    catch (error) { throw new Error(`${error.message}; searchStatus=${await page.locator('#search-status').innerText()}; errors=${consoleErrors.join(' | ')}; responses=${failedResponses.join(' | ')}`); }
+    await searchResult.click();
+    await page.locator('#messages').getByText('fixture-history', { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await page.locator('#prompt').inputValue(), 'draft-survives-reconnect-fixture', `composer draft survives search navigation at ${width}px`);
+
+    const rpc = await page.evaluate(async () => new Promise((resolve, reject) => {
+      const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`, 'codexweb.protobuf.v1');
+      socket.binaryType = 'arraybuffer';
+      const timer = setTimeout(() => reject(new Error('synthetic WS timed out')), 10000);
+      socket.addEventListener('open', () => socket.send(CodexWebProtocolClient.encodeRPC({ id: 74, method: 'thread/list', params: {} })));
+      socket.addEventListener('message', (event) => {
+        try {
+          const data = event.data instanceof ArrayBuffer ? new Uint8Array(event.data) : event.data;
+          const message = CodexWebProtocolClient.decodeRPC(data);
+          if (message.id !== 74) return;
+          clearTimeout(timer); socket.close(); resolve(message);
+        } catch (error) { clearTimeout(timer); reject(error); }
+      });
+      socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error('synthetic WS failed')); });
+    }));
+    assert.equal(rpc.id, 74, `binary WS round trip at ${width}px`);
+
+    await context.setOffline(true);
+    await page.waitForTimeout(300);
+    await context.setOffline(false);
+    await page.waitForFunction(() => document.readyState === 'complete');
+    await page.waitForTimeout(1500);
+    assert.ok(appSocketCount >= 2, `app WebSocket reconnects at ${width}px (observed ${appSocketCount})`);
+    assert.equal(await page.locator('#prompt').inputValue(), 'draft-survives-reconnect-fixture', `composer draft survives reconnect at ${width}px`);
+    assert.deepEqual(pageErrors, [], `no uncaught browser errors at ${width}px: ${consoleErrors.join(' | ')}`);
+    await context.close();
+  }
+});

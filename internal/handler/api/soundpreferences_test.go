@@ -9,7 +9,9 @@ import (
 
 	"github.com/jad21/remoto/internal/config"
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/repository/pins"
+	"google.golang.org/protobuf/proto"
 )
 
 type memorySoundPreferenceStore struct {
@@ -41,23 +43,24 @@ func TestSoundVolumesHTTPContract(t *testing.T) {
 	RegisterSoundPreferences(mux, store)
 	get := httptest.NewRecorder()
 	mux.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/preferences/sound/volume", nil))
-	if get.Code != 200 || strings.TrimSpace(get.Body.String()) != `{"completed":100,"question":100}` {
+	volumes := new(protocol.SoundVolumes)
+	if err := proto.Unmarshal(get.Body.Bytes(), volumes); err != nil || get.Code != 200 || volumes.GetCompleted() != 100 || volumes.GetQuestion() != 100 {
 		t.Fatalf("GET=%d %s", get.Code, get.Body)
 	}
 	for _, tc := range []struct {
-		body string
-		want int
+		request *protocol.SoundVolumeRequest
+		want    int
 	}{
-		{`{"kind":"question","volume":35}`, 200}, {`{"kind":"unknown","volume":1}`, 400},
-		{`{"kind":"completed","volume":-1}`, 400}, {`{"kind":"completed","volume":101}`, 400},
-		{`{"kind":"completed","volume":1.5}`, 400}, {`{"kind":"completed"}`, 400},
+		{&protocol.SoundVolumeRequest{Kind: "question", Volume: proto.Uint32(35)}, 200},
+		{&protocol.SoundVolumeRequest{Kind: "unknown", Volume: proto.Uint32(1)}, 400},
+		{&protocol.SoundVolumeRequest{Kind: "completed", Volume: proto.Uint32(101)}, 400},
+		{&protocol.SoundVolumeRequest{Kind: "completed"}, 400},
 	} {
-		req := httptest.NewRequest(http.MethodPut, "/api/preferences/sound/volume", strings.NewReader(tc.body))
-		req.Header.Set("Content-Type", "application/json")
+		req := newProtoTestRequest(t, http.MethodPut, "/api/preferences/sound/volume", tc.request)
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != tc.want {
-			t.Errorf("%s: status=%d want=%d", tc.body, res.Code, tc.want)
+			t.Errorf("%v: status=%d want=%d", tc.request, res.Code, tc.want)
 		}
 	}
 	if store.volumes != (models.SoundVolumes{Completed: 100, Question: 35}) {
@@ -97,24 +100,31 @@ func TestSoundPreferenceGETPUTAndValidation(t *testing.T) {
 	}
 	get := httptest.NewRecorder()
 	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/preferences/sound", nil))
-	if get.Code != http.StatusOK || strings.TrimSpace(get.Body.String()) != `{"enabled":false}` {
+	got := new(protocol.SoundPreference)
+	if err := proto.Unmarshal(get.Body.Bytes(), got); err != nil || get.Code != http.StatusOK || got.Enabled == nil || got.GetEnabled() {
 		t.Fatalf("default GET status=%d body=%s", get.Code, get.Body)
 	}
-	put := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", strings.NewReader(`{"enabled":true}`))
-	put.Header.Set("Content-Type", "application/json")
+	put := newProtoTestRequest(t, http.MethodPut, "/api/preferences/sound", &protocol.SoundPreference{Enabled: proto.Bool(true)})
 	updated := httptest.NewRecorder()
 	handler.ServeHTTP(updated, put)
-	if updated.Code != http.StatusOK || strings.TrimSpace(updated.Body.String()) != `{"enabled":true}` || !sounds.value.Enabled {
+	got.Reset()
+	if err := proto.Unmarshal(updated.Body.Bytes(), got); err != nil || updated.Code != http.StatusOK || got.Enabled == nil || !got.GetEnabled() || !sounds.value.Enabled {
 		t.Fatalf("PUT status=%d body=%s stored=%+v", updated.Code, updated.Body, sounds.value)
 	}
-	for _, body := range []string{`{}`, `{"enabled":"true"}`, `{"enabled":true,"other":1}`, `not-json`} {
-		request := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", strings.NewReader(body))
-		request.Header.Set("Content-Type", "application/json")
+	for _, value := range []*protocol.SoundPreference{{}, {Enabled: proto.Bool(false)}} {
+		request := newProtoTestRequest(t, http.MethodPut, "/api/preferences/sound", value)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
-		if response.Code != http.StatusBadRequest {
-			t.Errorf("body %q status=%d", body, response.Code)
+		if value.Enabled == nil && response.Code != http.StatusBadRequest || value.Enabled != nil && response.Code != http.StatusOK {
+			t.Errorf("request %v status=%d", value, response.Code)
 		}
+	}
+	jsonRequest := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", strings.NewReader(`{"enabled":true}`))
+	jsonRequest.Header.Set("Content-Type", "application/json")
+	jsonResponse := httptest.NewRecorder()
+	handler.ServeHTTP(jsonResponse, jsonRequest)
+	if jsonResponse.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("JSON fallback status=%d", jsonResponse.Code)
 	}
 	method := httptest.NewRecorder()
 	handler.ServeHTTP(method, httptest.NewRequest(http.MethodPost, "/api/preferences/sound", nil))
@@ -134,8 +144,7 @@ func TestSoundPreferenceStoreFailureReturnsUnavailable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPut, "/api/preferences/sound", strings.NewReader(`{"enabled":true}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPut, "/api/preferences/sound", &protocol.SoundPreference{Enabled: proto.Bool(true)})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusServiceUnavailable {

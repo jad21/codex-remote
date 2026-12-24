@@ -11,7 +11,10 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/repository/pins"
+	"google.golang.org/protobuf/proto"
 )
 
 // Objetivo: asegurar que la composición expone búsqueda y todos los recursos de archivos.
@@ -72,7 +75,8 @@ func TestThemeCatalogUsesOnlyConfiguredThemeDirectory(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/themes", nil))
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"invalidCount":1`) || !strings.Contains(response.Body.String(), `"fallback":"dark"`) {
+	var catalog protocol.ThemesResponse
+	if err := proto.Unmarshal(response.Body.Bytes(), &catalog); err != nil || response.Code != http.StatusOK || catalog.GetInvalidCount() != 1 || catalog.GetFallback() != "dark" {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body)
 	}
 	if strings.Contains(response.Body.String(), customRoot) {
@@ -129,34 +133,38 @@ func TestThreadListPreservesSummaryContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/threads", strings.NewReader(`{"cursor":null}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPost, "/api/threads", &protocol.ThreadListRequest{})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body)
 	}
 	if response.Header().Get("Vary") != "Accept-Encoding" {
-		t.Fatalf("thread list Vary=%q", response.Header().Get("Vary"))
+		t.Fatalf("thread list Protobuf Vary=%q", response.Header().Get("Vary"))
 	}
-	var body struct {
-		Data       []map[string]json.RawMessage `json:"data"`
-		NextCursor string                       `json:"nextCursor"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+	body := new(protocol.ThreadListResponse)
+	if err := proto.Unmarshal(response.Body.Bytes(), body); err != nil {
 		t.Fatal(err)
 	}
-	if body.NextCursor != "page-2" || len(body.Data) != 1 {
+	if body.GetNextCursor() != "page-2" || len(body.GetData()) != 1 {
 		t.Fatalf("body=%s", response.Body)
 	}
-	if _, ok := body.Data[0]["extra"]; ok {
+	encodedSummary, err := dynamic.ToJSON(body.GetData()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary map[string]json.RawMessage
+	if err := json.Unmarshal(encodedSummary, &summary); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := summary["extra"]; ok {
 		t.Fatal("unapproved summary field leaked")
 	}
 }
 
 // Objetivo: mantener los headers específicos de preguntas separados de respuestas comprimibles.
-// Criterio: el endpoint de resumen no anuncia Vary: Accept-Encoding, tampoco en errores JSON.
-func TestQuestionErrorDoesNotVaryByAcceptEncoding(t *testing.T) {
+// Criterio: errores ApiError Protobuf anuncian la negociación de encoding.
+func TestQuestionErrorVariesByAcceptEncoding(t *testing.T) {
 	store, err := pins.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -165,11 +173,10 @@ func TestQuestionErrorDoesNotVaryByAcceptEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/thread-questions", strings.NewReader(`{"threadId":""}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPost, "/api/thread-questions", &protocol.ThreadQuestionsRequest{})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusBadRequest || response.Header().Get("Vary") != "" {
+	if response.Code != http.StatusBadRequest || response.Header().Get("Vary") != "Accept-Encoding" {
 		t.Fatalf("status=%d Vary=%q", response.Code, response.Header().Get("Vary"))
 	}
 }
@@ -185,8 +192,7 @@ func TestThreadListRejectsInvalidCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/threads", strings.NewReader(`{"cursor":[]}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPost, "/api/threads", &protocol.ThreadListRequest{Cursor: protoString("")})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest {

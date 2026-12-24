@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+// Objetivo: conservar todos los valores JSON dinámicos que llegan desde el daemon.
+// Los números se guardan como su token JSON para no redondear enteros grandes.
+message JsonValue {
+  oneof kind {
+    JsonNull null_value = 1;
+    bool bool_value = 2;
+    string number_json = 3;
+    string string_value = 4;
+    JsonArray array_value = 5;
+    JsonObject object_value = 6;
+  }
+}
+
+enum JsonNull {
+  JSON_NULL_UNSPECIFIED = 0;
+  JSON_NULL_VALUE = 1;
+}
+
+message JsonArray { repeated JsonValue values = 1; }
+message JsonObject { map<string, JsonValue> fields = 1; }
+
+// Objetivo: usar el mismo sobre de error en HTTP y eventos de transporte.
+message ApiError {
+  string code = 1;
+  string message = 2;
+  JsonValue details = 3;
+  bool retryable = 4;
+}
+
+message Empty {}

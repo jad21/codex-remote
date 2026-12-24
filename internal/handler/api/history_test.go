@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,11 +14,14 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
 	"github.com/jad21/remoto/internal/repository/pins"
 )
 
-// Objetivo: conservar la codificación NDJSON byte a byte compatible con json.dumps de Python.
-// Criterio: los caracteres HTML quedan literales, Unicode va escapado y cada registro termina en LF.
+// Objetivo: definir la representación interna estable antes de codificar un registro Protobuf.
+// Criterio: la conversión no altera el contenido de texto Unicode/HTML.
 func TestMarshalHistoryRecordMatchesPythonJSONEncoding(t *testing.T) {
 	got, err := marshalHistoryRecord(historyItemRecord{TurnID: "turn-1", Item: json.RawMessage(`{"text":"<&> 🦜"}`)})
 	if err != nil {
@@ -28,8 +33,7 @@ func TestMarshalHistoryRecordMatchesPythonJSONEncoding(t *testing.T) {
 	}
 }
 
-// Objetivo: igualar el wire NDJSON de Python para items Unicode con orden de daemon estable.
-// Criterio: el orden de claves y escapes por registro coincide byte a byte con json.dumps.
+// Objetivo: conservar orden y valores de item al convertir datos dinámicos al contrato Protobuf.
 func TestHistoryItemBytesMatchPythonDumpsOrdering(t *testing.T) {
 	record := historyItemRecord{TurnID: "turn-1", Item: json.RawMessage(`{"id":"item-1","type":"agentMessage","text":"café 🦜 <&>"}`)}
 	got, err := marshalHistoryRecord(record)
@@ -80,8 +84,7 @@ func TestDecodeHistoryCursorRejectsWrongThreadAndInvalidState(t *testing.T) {
 	}
 }
 
-// Objetivo: mantener el cursor fragmentado interoperable entre Python y Go.
-// Criterio: base64 decodifica al mismo json.dumps compacto y ASCII para Unicode/HTML.
+// Objetivo: mantener el cursor opaco y estable para datos Unicode y HTML.
 func TestHistoryCursorBytesMatchPythonDumps(t *testing.T) {
 	model := json.RawMessage(`"café <&>"`)
 	cursor := &historyCursor{
@@ -96,8 +99,8 @@ func TestHistoryCursorBytesMatchPythonDumps(t *testing.T) {
 
 func stringPointer(value string) *string { return &value }
 
-// Objetivo: conservar Vary solo en el historial, cuya respuesta upstream es comprimible.
-// Criterio: una descarga NDJSON exitosa conserva Cache-Control y Vary: Accept-Encoding.
+// Objetivo: conservar Vary y los metadatos de cursor/reset del stream binario.
+// Criterio: el primer registro contiene header y el último marca EOF lógico.
 func TestHistoryResponseVariesByAcceptEncoding(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
@@ -127,12 +130,24 @@ func TestHistoryResponseVariesByAcceptEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/history", strings.NewReader(`{"threadId":"thread-1"}`))
-	request.Header.Set("Content-Type", "application/json")
+	request := newProtoTestRequest(t, http.MethodPost, "/api/history", &protocol.HistoryRequest{ThreadId: "thread-1"})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || response.Header().Get("Vary") != "Accept-Encoding" {
+	if response.Code != http.StatusOK || response.Header().Get("Vary") != "Accept-Encoding" || response.Header().Get("Content-Type") != protoStreamMediaType {
 		t.Fatalf("status=%d Vary=%q body=%s", response.Code, response.Header().Get("Vary"), response.Body)
+	}
+	reader := bufio.NewReader(bytes.NewReader(response.Body.Bytes()))
+	header := new(protocol.HistoryStreamRecord)
+	if err := protocolstream.ReadDelimited(reader, header, 1<<20); err != nil || header.GetHeader() == nil || header.GetHeader().GetReset_() || header.GetHeader().NextCursor != nil {
+		t.Fatalf("history stream header=%v err=%v", header, err)
+	}
+	complete := new(protocol.HistoryStreamRecord)
+	if err := protocolstream.ReadDelimited(reader, complete, 1<<20); err != nil || complete.GetComplete() == nil {
+		t.Fatalf("history completion=%v err=%v", complete, err)
+	}
+	var trailing protocol.HistoryStreamRecord
+	if err := protocolstream.ReadDelimited(reader, &trailing, 1<<20); err != io.EOF {
+		t.Fatalf("history end error=%v", err)
 	}
 }
 
@@ -213,9 +228,9 @@ func TestHistoryChunkIsByteBoundedAcrossUnicodeFragments(t *testing.T) {
 			t.Fatal("pagination did not terminate")
 		}
 	}
-	var records []json.RawMessage
-	for _, line := range bytes.Split(bytes.TrimSuffix(output, []byte{'\n'}), []byte{'\n'}) {
-		records = append(records, line)
+	records, err := decodeHistoryProtoRecords(output)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(records) != 2 {
 		t.Fatalf("records=%d body=%q", len(records), output)
@@ -264,7 +279,11 @@ func TestHistoryChangedFragmentRestartsItsRecord(t *testing.T) {
 	if err != nil || !reset {
 		t.Fatalf("reset=%v err=%v", reset, err)
 	}
-	completedBoundary := bytes.LastIndexByte(partial, '\n') + 1
+	completedBoundary, err := completeDelimitedPrefix(append(append([]byte{}, first...), partial...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	completedBoundary -= len(first)
 	output := append(append([]byte{}, first...), partial[:completedBoundary]...)
 	output = append(output, second...)
 	for next != "" {
@@ -279,14 +298,55 @@ func TestHistoryChangedFragmentRestartsItsRecord(t *testing.T) {
 		output = append(output, chunk...)
 		next = continuation
 	}
+	records, err := decodeHistoryProtoRecords(output)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var latest struct {
 		Item struct {
 			Text string `json:"text"`
 		} `json:"item"`
 	}
-	lines := bytes.Split(bytes.TrimSpace(output), []byte{'\n'})
+	lines := records
 	if err := json.Unmarshal(lines[len(lines)-1], &latest); err != nil || latest.Item.Text != text {
 		t.Fatalf("final item text=%q err=%v", latest.Item.Text, err)
+	}
+}
+
+func decodeHistoryProtoRecords(data []byte) ([][]byte, error) {
+	reader := bufio.NewReader(bytes.NewReader(data))
+	var records [][]byte
+	for {
+		record := new(protocol.HistoryRecord)
+		err := protocolstream.ReadDelimited(reader, record, 1<<20)
+		if err == io.EOF {
+			return records, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		value, err := dynamic.ToJSON(record.GetValue())
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, value)
+	}
+}
+
+func completeDelimitedPrefix(data []byte) (int, error) {
+	reader := bytes.NewReader(data)
+	completed := 0
+	for {
+		before := reader.Len()
+		record := new(protocol.HistoryRecord)
+		err := protocolstream.ReadDelimited(reader, record, 1<<20)
+		if err != nil {
+			if err == io.EOF {
+				return completed, nil
+			}
+			return completed, nil
+		}
+		completed += before - reader.Len()
 	}
 }
 
@@ -294,4 +354,107 @@ type historyRPCFunc func(context.Context, string, json.RawMessage) (json.RawMess
 
 func (f historyRPCFunc) Call(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error) {
 	return f(ctx, method, params)
+}
+
+// Objetivo: preservar fragmentos opacos de historial en el endpoint, incluso cuando una línea excede el chunk.
+// Flujo: pedir páginas con cursor → decodificar fragment bytes → recomponer NDJSON idéntico y validar Unicode.
+func TestHistoryEndpointCarriesOpaqueFragmentsAcrossCursorPages(t *testing.T) {
+	const itemText = "inicio 🦜 " + "texto largo " + "<&> " + "fin 🐝"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		var message map[string]any
+		if conn.ReadJSON(&message) != nil {
+			return
+		}
+		_ = conn.WriteJSON(map[string]any{"id": message["id"], "result": map[string]any{}})
+		if conn.ReadJSON(&message) != nil {
+			return
+		}
+		for {
+			if conn.ReadJSON(&message) != nil {
+				return
+			}
+			var result map[string]any
+			switch message["method"] {
+			case "thread/turns/list":
+				result = map[string]any{"data": []any{map[string]any{"id": "turn-1", "status": "completed"}}, "nextCursor": nil}
+			case "thread/items/list":
+				result = map[string]any{"data": []any{map[string]any{"turnId": "turn-1", "item": map[string]any{"id": "item-1", "type": "agentMessage", "text": itemText}}}, "nextCursor": nil}
+			default:
+				t.Errorf("unexpected history method: %v", message["method"])
+				return
+			}
+			if conn.WriteJSON(map[string]any{"id": message["id"], "result": result}) != nil {
+				return
+			}
+		}
+	}))
+	defer backend.Close()
+	store, err := pins.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Settings{AppServerURL: "ws" + strings.TrimPrefix(backend.URL, "http"), HistoryChunkBytes: 64}
+	handler, err := New(settings, store, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var combined []byte
+	cursor := ""
+	for pageNumber := 0; pageNumber < 100; pageNumber++ {
+		request := newProtoTestRequest(t, http.MethodPost, "/api/history", &protocol.HistoryRequest{ThreadId: "thread-1", Cursor: cursor})
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("page %d status=%d body=%x", pageNumber, response.Code, response.Body.Bytes())
+		}
+		stream := bufio.NewReader(bytes.NewReader(response.Body.Bytes()))
+		header := new(protocol.HistoryStreamRecord)
+		if err := protocolstream.ReadDelimited(stream, header, 1<<20); err != nil || header.GetHeader() == nil {
+			t.Fatalf("page %d header=%v err=%v", pageNumber, header, err)
+		}
+		cursor = ""
+		if header.GetHeader().NextCursor != nil {
+			cursor = *header.GetHeader().NextCursor
+		}
+		for {
+			record := new(protocol.HistoryStreamRecord)
+			err := protocolstream.ReadDelimited(stream, record, 1<<20)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatalf("page %d record: %v", pageNumber, err)
+			}
+			if fragment := record.GetFragment(); fragment != nil {
+				combined = append(combined, fragment.GetData()...)
+			}
+		}
+		if cursor == "" {
+			break
+		}
+		if pageNumber == 99 {
+			t.Fatal("cursor pagination did not finish")
+		}
+	}
+	lines, err := decodeHistoryProtoRecords(combined)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 2 {
+		t.Fatalf("reassembled lines=%d data=%q", len(lines), combined)
+	}
+	var item struct {
+		TurnID string `json:"turnId"`
+		Item   struct {
+			Text string `json:"text"`
+		} `json:"item"`
+	}
+	if err := json.Unmarshal(lines[1], &item); err != nil || item.TurnID != "turn-1" || item.Item.Text != itemText {
+		t.Fatalf("item=%s err=%v", lines[1], err)
+	}
 }

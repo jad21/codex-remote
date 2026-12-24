@@ -29,59 +29,95 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
   query.type = 'search';
   query.placeholder = 'Filtrar skills…';
   query.setAttribute('aria-label', 'Filtrar skills por nombre o descripción');
-  const select = document.createElement('select');
-  select.size = 5;
-  select.setAttribute('aria-label', 'Skills disponibles');
+  const heading = document.createElement('div');
+  heading.className = 'skills-panel-header';
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'skills-close';
+  closeButton.setAttribute('aria-label', 'Cerrar Skills');
+  closeButton.title = 'Cerrar';
+  closeButton.textContent = '×';
+  heading.append(query, closeButton);
+  const results = document.createElement('ul');
+  results.className = 'skills-results';
+  results.setAttribute('aria-label', 'Skills disponibles');
   const status = document.createElement('span');
   status.className = 'skills-status';
   status.setAttribute('role', 'status');
-  const insert = document.createElement('button');
-  insert.type = 'button';
-  insert.textContent = 'Insertar';
-  insert.disabled = true;
-  panel.append(query, select, status, insert);
+  panel.append(heading, results, status);
   wrapper.append(button, panel);
 
+  // Permite cerrar sin retraso y devuelve el foco solo cuando el cierre fue explícito.
+  function closePanel(returnFocus = false) {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus) button.focus();
+  }
+  closeButton.addEventListener('click', () => closePanel(true));
+
+  let filteredSkills = [];
+  let resultButtons = [];
+  // Inserta el marcador directamente en la selección existente del borrador.
+  function insertSkill(selected) {
+    try {
+      const result = skillCatalog.insertSkillMarker(prompt.value, prompt.selectionStart, prompt.selectionEnd, selected.name);
+      prompt.value = result.value;
+      prompt.setSelectionRange(result.start, result.end);
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      closePanel();
+      prompt.focus();
+    } catch (_) { status.textContent = 'No se pudo insertar esta skill.'; }
+  }
+
   function renderOptions() {
-    const filtered = skillCatalog.filterSkills(skills, query.value);
-    select.replaceChildren();
-    if (!filtered.length) {
-      const empty = document.createElement('option');
-      empty.value = '';
-      empty.textContent = skills.length ? 'Sin coincidencias' : 'No hay skills disponibles';
-      select.append(empty);
-      select.disabled = true;
-      insert.disabled = true;
+    filteredSkills = skillCatalog.filterSkills(skills, query.value);
+    resultButtons = [];
+    results.replaceChildren();
+    if (!filteredSkills.length) {
+      status.textContent = skills.length ? 'Sin coincidencias.' : 'No hay skills disponibles.';
       return;
     }
-    for (const skill of filtered) {
-      const option = document.createElement('option');
-      option.value = skill.name;
-      option.textContent = skill.displayName && skill.displayName !== skill.name
+    for (const [index, skill] of filteredSkills.entries()) {
+      const item = document.createElement('li');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'skills-result';
+      const name = document.createElement('strong');
+      name.textContent = skill.displayName && skill.displayName !== skill.name
         ? `${skill.displayName} · $${skill.name}` : `$${skill.name}`;
+      const description = document.createElement('span');
+      description.textContent = skill.description || 'Sin descripción';
       option.title = skill.description;
-      select.append(option);
+      option.append(name, description);
+      option.addEventListener('click', () => insertSkill(skill));
+      option.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          resultButtons[Math.max(0, Math.min(resultButtons.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+        }
+      });
+      resultButtons.push(option);
+      item.append(option);
+      results.append(item);
     }
-    select.disabled = false;
-    insert.disabled = false;
+    status.textContent = `${filteredSkills.length} skills disponibles`;
   }
 
   async function load() {
     const id = ++requestId;
     const cwd = getCwd();
     skills = [];
-    status.textContent = 'Cargando skills…';
     renderOptions();
+    status.textContent = 'Cargando skills…';
     try {
       const result = await listSkills(cwd);
       if (id !== requestId || cwd !== getCwd()) return;
       skills = skillCatalog.skillsForCwd(result, cwd);
-      status.textContent = skills.length ? `${skills.length} skills disponibles` : 'No hay skills habilitadas para esta carpeta';
       renderOptions();
     } catch {
       if (id !== requestId) return;
-      status.textContent = 'No se pudieron cargar las skills';
       renderOptions();
+      status.textContent = 'No se pudieron cargar las skills';
     }
   }
 
@@ -93,28 +129,18 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
   // El toque externo cierra el menú sin interferir con la acción ni el foco del destino.
   document.addEventListener('pointerdown', (event) => {
     if (!panel.hidden && !wrapper.contains(event.target)) {
-      panel.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
+      closePanel();
     }
   });
   query.addEventListener('input', renderOptions);
-  select.addEventListener('change', () => { insert.disabled = !select.value; });
-  insert.addEventListener('click', () => {
-    const selected = skills.find((skill) => skill.name === select.value);
-    if (!selected) return;
-    const result = skillCatalog.insertSkillMarker(prompt.value, prompt.selectionStart, prompt.selectionEnd, selected.name);
-    prompt.value = result.value;
-    prompt.setSelectionRange(result.start, result.end);
-    prompt.dispatchEvent(new Event('input', { bubbles: true }));
-    prompt.focus();
-    panel.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
+  query.addEventListener('keydown', (event) => {
+    if (event.isComposing) return;
+    if (event.key === 'ArrowDown' && resultButtons.length) { event.preventDefault(); resultButtons[0].focus(); }
+    if (event.key === 'Enter' && filteredSkills.length) { event.preventDefault(); insertSkill(filteredSkills[0]); }
   });
   wrapper.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !panel.hidden) {
-      panel.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-      button.focus();
+      closePanel(true);
     }
   });
   // Cambios de hilo o carpeta invalidan resultados y vuelven a consultar el cwd actual.
@@ -124,7 +150,11 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
       if (!mounted) {
         // Mantiene el selector junto al contexto sin añadir filas al escritor.
         const modelStatus = document.getElementById('selected-model-status');
-        if (modelStatus) modelStatus.insertBefore(wrapper, modelStatus.querySelector('.context-indicator'));
+        if (modelStatus) {
+          modelStatus.insertBefore(wrapper, modelStatus.querySelector('.context-indicator'));
+          const attachment = modelStatus.querySelector('.file-picker');
+          if (attachment) wrapper.after(attachment);
+        }
         else parent.prepend(wrapper);
         mounted = true;
       }

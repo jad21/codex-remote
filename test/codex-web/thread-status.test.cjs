@@ -153,3 +153,25 @@ test('la fecha precede al tiempo relativo solo durante las primeras 24 horas', (
   assert.equal(formatMessageTimeLabel(new Date(2026, 11, 23, 17, 0), now, 'en-US'), 'Dec 23, 2026, 05:00:00 PM');
   assert.equal(formatMessageTimeLabel(new Date(2026, 11, 24, 18, 0), now, 'en-US'), '6:00 PM');
 });
+
+test('el tiempo en curso usa el inicio real y no inventa valores ausentes', () => {
+  // Objetivo: medir el turno activo desde el inicio informado, sin usar datos inválidos o terminados.
+  // Flujo: turno activo + inicio válido → milisegundos; de otro modo → sin dato.
+  const { activeTurnElapsed } = require('../../src/codex-web/threads/status.cjs');
+  const now = 1766600000000;
+  assert.equal(activeTurnElapsed({status:'inProgress',startedAt:1766599940}, now), 60000);
+  assert.equal(activeTurnElapsed({status:'inProgress'}, now), null);
+  assert.equal(activeTurnElapsed({status:'completed',startedAt:1766599940}, now), null);
+  assert.equal(activeTurnElapsed({status:'inProgress',startedAt:1766600001}, now), null);
+});
+
+test('el loading inicial termina al completar conexión y listado o ante un error', () => {
+  // Objetivo: no ocultar el inicio antes de cargar ni bloquear la interfaz si hay fallo.
+  // Flujo: conexión + listado exitoso → cerrar; fallo o tiempo agotado → liberar interfaz.
+  const { startupLoadingState } = require('../../src/codex-web/threads/status.cjs');
+  assert.equal(startupLoadingState({ready:false,listDone:false}), 'loading');
+  assert.equal(startupLoadingState({ready:true,listDone:false}), 'loading');
+  assert.equal(startupLoadingState({ready:true,listDone:true}), 'complete');
+  assert.equal(startupLoadingState({failed:true}), 'error');
+  assert.equal(startupLoadingState({timedOut:true}), 'error');
+});

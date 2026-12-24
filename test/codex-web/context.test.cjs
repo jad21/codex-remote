@@ -25,6 +25,39 @@ test('conserva el contexto por conversación y limita el porcentaje', () => {
   assert.equal(store.get('b').remaining, 75);
 });
 
+// Objetivo: recuperar únicamente el último dato real por sesión tras recargar el navegador.
+// ```mermaid
+// flowchart LR
+// A[Evento del daemon] --> B[Guardar por sesión] --> C[Recargar como último dato]
+// ```
+test('recupera el último contexto recibido sin mezclar sesiones y lo invalida al limpiar', () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const first = createContextStore(storage);
+  first.update('a', { last: { totalTokens: 80 }, modelContextWindow: 200 });
+  const restored = createContextStore(storage);
+  assert.equal(restored.get('a').remaining, 60);
+  assert.equal(restored.isRestored('a'), true);
+  assert.equal(restored.get('b'), null);
+  assert.match(contextIndicatorPresentation(restored.get('a'), true).description, /último dato recibido/i);
+  restored.update('a', { last: { totalTokens: 100 }, modelContextWindow: 200 });
+  assert.equal(restored.isRestored('a'), false);
+  restored.clear('a');
+  assert.equal(createContextStore(storage).get('a'), null);
+});
+
+// Objetivo: ignorar valores guardados corruptos y seguir mostrando solo datos válidos.
+// ```mermaid
+// flowchart LR
+// A[Almacenamiento inválido] --> B[Sin dato] --> C[Esperar daemon]
+// ```
+test('ignora contexto guardado inválido y almacenamiento inaccesible', () => {
+  assert.equal(createContextStore({getItem: () => '{mal'}).get('a'), null);
+  const denied = createContextStore({getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }});
+  assert.equal(denied.get('a'), null);
+  assert.equal(denied.update('a', { last: { totalTokens: 80 }, modelContextWindow: 200 }).remaining, 60);
+});
+
 // El botón global solo debe existir cuando el daemon informa porcentajes válidos.
 test('extrae límites de cuenta sin inventar ventanas ausentes', () => {
   const { accountLimits } = require('../../src/codex-web/context/usage.cjs');

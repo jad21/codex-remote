@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,16 +10,21 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
 )
 
 func (s service) history(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		responseError(w, http.StatusBadRequest, "Invalid history request")
+	request := new(protocol.HistoryRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		writeProtoRequestError(w, err, "Invalid history request")
 		return
 	}
-	var threadID, cursorText string
-	if json.Unmarshal(body["threadId"], &threadID) != nil || threadID == "" || (len(body["cursor"]) > 0 && json.Unmarshal(body["cursor"], &cursorText) != nil) || len(cursorText) > 16384 {
+	threadID := request.GetThreadId()
+	cursorText := request.GetCursor()
+	if threadID == "" || len(cursorText) > 16384 {
 		responseError(w, http.StatusBadRequest, "Invalid history request")
 		return
 	}
@@ -52,7 +58,15 @@ func (s service) history(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
+	maxRecordBytes := s.settings.MaxMessageBytes
+	if maxRecordBytes <= 0 {
+		maxRecordBytes = 16 << 20
+	}
+	if int64(len(bodyBytes)) > maxRecordBytes-16 {
+		responseError(w, http.StatusBadGateway, "History fragment exceeds the configured message limit")
+		return
+	}
+	w.Header().Set("Content-Type", protoStreamMediaType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Vary", "Accept-Encoding")
 	w.Header().Set("X-Codex-History-Cursor", next)
@@ -62,7 +76,30 @@ func (s service) history(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Codex-History-Reset", "0")
 	}
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(bodyBytes)
+	flush := func() {
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}
+	header := &protocol.HistoryHeader{Reset_: reset}
+	if next != "" {
+		header.NextCursor = &next
+	}
+	if err := protocolstream.WriteDelimitedLimit(w, &protocol.HistoryStreamRecord{Record: &protocol.HistoryStreamRecord_Header{Header: header}}, maxRecordBytes); err != nil {
+		return
+	}
+	flush()
+	if len(bodyBytes) > 0 {
+		record := &protocol.HistoryStreamRecord{Record: &protocol.HistoryStreamRecord_Fragment{Fragment: &protocol.HistoryFragment{Data: bodyBytes}}}
+		if err := protocolstream.WriteDelimitedLimit(w, record, maxRecordBytes); err != nil {
+			return
+		}
+		flush()
+	}
+	if err := protocolstream.WriteDelimitedLimit(w, &protocol.HistoryStreamRecord{Record: &protocol.HistoryStreamRecord_Complete{Complete: &protocol.Empty{}}}, maxRecordBytes); err != nil {
+		return
+	}
+	flush()
 }
 
 func readHistoryChunk(ctx context.Context, client rpcClient, cursor *historyCursor, limit int) ([]byte, string, bool, error) {
@@ -145,7 +182,7 @@ func readHistoryChunk(ctx context.Context, client rpcClient, cursor *historyCurs
 				continue
 			}
 		}
-		encoded, err := marshalHistoryRecord(record)
+		encoded, err := marshalHistoryProtoRecord(record)
 		if err != nil {
 			return nil, "", false, err
 		}
@@ -186,4 +223,22 @@ func callParams(ctx context.Context, client rpcClient, method string, params any
 		return nil, err
 	}
 	return client.Call(ctx, method, encoded)
+}
+
+// marshalHistoryProtoRecord turns daemon JSON into a versioned value, then uses the official delimited Protobuf encoder.
+func marshalHistoryProtoRecord(record any) ([]byte, error) {
+	jsonRecord, err := marshalHistoryRecord(record)
+	if err != nil {
+		return nil, err
+	}
+	value, err := dynamic.FromJSON(jsonRecord)
+	if err != nil {
+		return nil, err
+	}
+	message := &protocol.HistoryRecord{Value: value}
+	var framed bytes.Buffer
+	if err := protocolstream.WriteDelimitedDeterministic(&framed, message); err != nil {
+		return nil, err
+	}
+	return framed.Bytes(), nil
 }

@@ -4,9 +4,11 @@ package api
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 
 	"github.com/jad21/remoto/internal/config"
 	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/remoto/internal/protocol/httpcompress"
 	"github.com/jad21/remoto/internal/service/daemon"
 )
 
@@ -25,6 +27,8 @@ func New(settings config.Settings, store models.PinStore, hub models.PinBroadcas
 	mux.HandleFunc("POST /api/pins/migrate", api.migratePins)
 	RegisterSoundPreferences(mux, soundPreferences)
 	registerThemeCatalog(mux, settings.CustomAssetDir)
+	themePreferences, _ := soundPreferences.(models.ThemePreferenceStore)
+	RegisterThemePreferences(mux, themePreferences, filepath.Join(settings.CustomAssetDir, "themes"))
 	// Exponer todos los subdominios mediante el mismo punto de composición.
 	if err := RegisterFiles(mux, settings, api.connector); err != nil {
 		return nil, err
@@ -32,5 +36,5 @@ func New(settings config.Settings, store models.PinStore, hub models.PinBroadcas
 	if err := RegisterSearch(mux, settings, api.connector); err != nil {
 		return nil, err
 	}
-	return mux, nil
+	return httpcompress.Wrap(mux), nil
 }

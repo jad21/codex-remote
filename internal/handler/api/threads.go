@@ -2,38 +2,42 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/jad21/remoto/internal/protocol/dynamic"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 )
 
 var threadSummaryFields = []string{"id", "name", "preview", "forkedFromId", "cwd", "model", "ephemeral", "recencyAt", "updatedAt", "createdAt", "status"}
 
 func (s service) threadList(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		responseError(w, http.StatusBadRequest, "Invalid conversation list request")
+	request := new(protocol.ThreadListRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		status := http.StatusBadRequest
+		if err == errProtoContentType {
+			status = http.StatusUnsupportedMediaType
+		} else if err == errProtoTooLarge {
+			status = http.StatusRequestEntityTooLarge
+		}
+		responseError(w, status, "Invalid conversation list request")
 		return
 	}
-	cursor := json.RawMessage("null")
-	if value, exists := body["cursor"]; exists {
-		if !bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			var text string
-			if json.Unmarshal(value, &text) != nil || text == "" || len(text) > 16384 {
-				responseError(w, http.StatusBadRequest, "Invalid conversation list request")
-				return
-			}
-			cursor = value
-		}
-	}
 	var cursorText *string
-	if string(cursor) != "null" {
-		var text string
-		_ = json.Unmarshal(cursor, &text)
-		cursorText = &text
+	if request.Cursor != nil {
+		if *request.Cursor == "" || len(*request.Cursor) > 16384 {
+			responseError(w, http.StatusBadRequest, "Invalid conversation list request")
+			return
+		}
+		cursorText = request.Cursor
 	}
-	params := map[string]any{"limit": 50, "sourceKinds": []string{"cli", "vscode", "appServer"}, "sortKey": "recency_at", "sortDirection": "desc", "cursor": json.RawMessage(cursor)}
+	cursor := json.RawMessage("null")
+	if cursorText != nil {
+		encoded, _ := json.Marshal(*cursorText)
+		cursor = encoded
+	}
+	params := map[string]any{"limit": 50, "sourceKinds": []string{"cli", "vscode", "appServer"}, "sortKey": "recency_at", "sortDirection": "desc", "cursor": cursor}
 	ctx, cancel := requestContext(r, 20*time.Second)
 	defer cancel()
 	result, err := s.call(ctx, "codex_web_threads", "thread/list", params)
@@ -70,8 +74,24 @@ func (s service) threadList(w http.ResponseWriter, r *http.Request) {
 		}
 		summaries = append(summaries, summary)
 	}
-	w.Header().Set("Vary", "Accept-Encoding")
-	writeJSON(w, http.StatusOK, map[string]any{"data": summaries, "nextCursor": page.NextCursor})
+	response := &protocol.ThreadListResponse{Data: make([]*protocol.JsonValue, 0, len(summaries))}
+	for _, summary := range summaries {
+		encoded, marshalErr := json.Marshal(summary)
+		if marshalErr != nil {
+			responseError(w, http.StatusBadGateway, "Could not load conversations. Try again.")
+			return
+		}
+		value, conversionErr := dynamic.FromJSON(encoded)
+		if conversionErr != nil {
+			responseError(w, http.StatusBadGateway, "Could not load conversations. Try again.")
+			return
+		}
+		response.Data = append(response.Data, value)
+	}
+	if page.NextCursor != nil {
+		response.NextCursor = page.NextCursor
+	}
+	_ = writeProtoResponse(w, http.StatusOK, response)
 }
 
 type dataPage struct {

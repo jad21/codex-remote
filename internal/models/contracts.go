@@ -63,3 +63,14 @@ type SoundPreferenceStore interface {
 	Volumes() (SoundVolumes, error)
 	SetVolume(SoundKind, int) (SoundVolumes, error)
 }
+
+// ThemePreference distinguishes an unset shared theme from an explicit system choice.
+type ThemePreference struct {
+	Theme *string `json:"theme"`
+}
+
+// ThemePreferenceStore persists a shared theme and supports race-safe initial migration.
+type ThemePreferenceStore interface {
+	GetTheme() (ThemePreference, error)
+	SetTheme(string, bool) (ThemePreference, error)
+}

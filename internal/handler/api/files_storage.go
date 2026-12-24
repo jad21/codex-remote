@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/jad21/remoto/internal/config"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 )
 
 const uploadManifestName = ".codex-web-upload.json"
@@ -126,7 +127,9 @@ func uploadFiles(w http.ResponseWriter, r *http.Request, settings config.Setting
 		return
 	}
 	keep = true
-	writeJSON(w, http.StatusCreated, map[string]any{"files": uploaded})
+	files := make([]*protocol.UploadedFile, 0, len(uploaded))
+	for _, file := range uploaded { files = append(files, &protocol.UploadedFile{Image: file.Image, Mime: file.MIME, Name: file.Name, Path: file.Path, Size: file.Size, StoredName: file.StoredName}) }
+	_ = writeProtoResponse(w, http.StatusCreated, &protocol.UploadResponse{Files: files})
 }
 
 var errFileLimit = errors.New("per-file limit exceeded")

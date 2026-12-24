@@ -1,0 +1,8 @@
+version: v2
+inputs:
+  - directory: .
+plugins:
+  - remote: buf.build/protocolbuffers/go:v1.36.12
+    out: .
+    opt:
+      - module=github.com/jad21/remoto

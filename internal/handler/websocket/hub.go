@@ -2,8 +2,12 @@
 package websocket
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
+
+	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	"google.golang.org/protobuf/proto"
 
 	gorilla "github.com/gorilla/websocket"
 	"github.com/jad21/remoto/internal/models"
@@ -22,9 +26,21 @@ func (c *BrowserConn) WriteMessage(kind int, data []byte) error {
 	return c.conn.WriteMessage(kind, data)
 }
 func (c *BrowserConn) WriteJSON(value any) error {
+	jsonValue, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	envelope, err := wirews.FromJSON(jsonValue)
+	if err != nil {
+		return err
+	}
+	frame, err := proto.Marshal(envelope)
+	if err != nil {
+		return err
+	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	return c.conn.WriteJSON(value)
+	return c.conn.WriteMessage(gorilla.BinaryMessage, frame)
 }
 func (c *BrowserConn) WriteControl(kind int, data []byte, deadline time.Time) error {
 	c.writeMu.Lock()

@@ -264,6 +264,20 @@
    }
  }
  
+@@ -3065,10 +3065,10 @@
+ function send(message) {
+   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+     throw new Error("Codex connection is not open");
+   }
+-  state.ws.send(JSON.stringify(message));
++  state.ws.send(CodexWebProtocolClient.encodeRPC(message));
+ }
+@@ -3114,7 +3114,8 @@
+   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+-  const socket = new WebSocket(`${scheme}//${location.host}/ws`);
++  const socket = new WebSocket(`${scheme}//${location.host}/ws`, "codexweb.protobuf.v1");
++  socket.binaryType = "arraybuffer";
+   state.ws = socket;
 @@ -3128,6 +3179,8 @@
        state.connectionGeneration += 1;
        state.ready = true;
@@ -273,6 +287,14 @@
        accountControls?.connectionChanged(true);
        notice("");
        updateControls();
+@@ -3151,7 +3152,7 @@
+   socket.addEventListener("message", (event) => {
+     try {
+-      handleMessage(JSON.parse(event.data));
++      handleMessage(CodexWebProtocolClient.decodeRPC(event.data));
+     } catch (error) {
+       notice(`Bad server message: ${error.message}`);
+     }
 @@ -3160,6 +3213,8 @@
    socket.addEventListener("close", () => {
      if (state.ws !== socket) return;

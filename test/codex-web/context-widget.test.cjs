@@ -25,6 +25,7 @@ test('el indicador abre estatus con el contexto real incluso sin límites de cue
   const button = nodes.find(n => n.className === 'context-progress-toggle');
   assert.equal(button.hidden, false);
   assert.match(button.attributes['aria-label'], /no disponible/i);
+  assert.equal(button.attributes['data-context-state'], 'unavailable');
   button.click();
   const dialog = nodes.find(n => n.tag === 'dialog');
   assert.equal(dialog.open, true);
@@ -33,6 +34,7 @@ test('el indicador abre estatus con el contexto real incluso sin límites de cue
   widget.handleNotification('thread/tokenUsage/updated', { threadId: 'thread', tokenUsage: { last: { totalTokens: 80 }, modelContextWindow: 200 } });
   assert.equal(button.tag, 'button');
   assert.match(button.attributes['aria-label'], /60%/);
+  assert.equal(button.attributes['data-context-state'], 'available');
   button.click();
   assert.equal(dialog.open, true);
   assert.ok(nodes.some(n => n.textContent === '60% disponible · 80 / 200 tokens usados'));

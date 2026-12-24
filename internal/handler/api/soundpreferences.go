@@ -1,13 +1,13 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/jad21/remoto/internal/models"
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 )
 
-// RegisterSoundPreferences exposes the instance-wide opt-in through a strict JSON contract.
+// RegisterSoundPreferences exposes the instance-wide opt-in through strict Protobuf contracts.
 func RegisterSoundPreferences(mux *http.ServeMux, store models.SoundPreferenceStore) {
 	handler := soundPreferenceHandler{store: store}
 	mux.HandleFunc("GET /api/preferences/sound", handler.get)
@@ -27,21 +27,18 @@ func (h soundPreferenceHandler) getVolumes(w http.ResponseWriter, _ *http.Reques
 		responseError(w, http.StatusServiceUnavailable, "Sound volumes could not be loaded")
 		return
 	}
-	writeJSON(w, http.StatusOK, volumes)
+	_ = writeProtoResponse(w, http.StatusOK, &protocol.SoundVolumes{Completed: uint32(volumes.Completed), Question: uint32(volumes.Question)})
 }
 
 // setVolume validates one independent percentage before saving it atomically.
 func (h soundPreferenceHandler) setVolume(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		writeBodyError(w, err, "Expected application/json", "Invalid JSON")
+	request := new(protocol.SoundVolumeRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		writeProtoRequestError(w, err, "Invalid sound volume request")
 		return
 	}
-	var kind models.SoundKind
-	var volume int
-	if len(body) != 2 || len(body["kind"]) == 0 || len(body["volume"]) == 0 || string(body["volume"]) == "null" ||
-		json.Unmarshal(body["kind"], &kind) != nil || json.Unmarshal(body["volume"], &volume) != nil ||
-		(kind != models.SoundCompleted && kind != models.SoundQuestion) || volume < 0 || volume > 100 {
+	kind := models.SoundKind(request.GetKind())
+	if request.Volume == nil || (kind != models.SoundCompleted && kind != models.SoundQuestion) || request.GetVolume() > 100 {
 		responseError(w, http.StatusBadRequest, "Expected a sound kind and volume from 0 to 100")
 		return
 	}
@@ -49,12 +46,12 @@ func (h soundPreferenceHandler) setVolume(w http.ResponseWriter, r *http.Request
 		responseError(w, http.StatusServiceUnavailable, "Sound volumes could not be saved")
 		return
 	}
-	volumes, err := h.store.SetVolume(kind, volume)
+	volumes, err := h.store.SetVolume(kind, int(request.GetVolume()))
 	if err != nil {
 		responseError(w, http.StatusServiceUnavailable, "Sound volumes could not be saved")
 		return
 	}
-	writeJSON(w, http.StatusOK, volumes)
+	_ = writeProtoResponse(w, http.StatusOK, &protocol.SoundVolumes{Completed: uint32(volumes.Completed), Question: uint32(volumes.Question)})
 }
 
 type soundPreferenceHandler struct{ store models.SoundPreferenceStore }
@@ -69,25 +66,20 @@ func (h soundPreferenceHandler) get(w http.ResponseWriter, _ *http.Request) {
 		responseError(w, http.StatusServiceUnavailable, "Sound preference could not be loaded")
 		return
 	}
-	writeJSON(w, http.StatusOK, preference)
+	_ = writeProtoResponse(w, http.StatusOK, &protocol.SoundPreference{Enabled: &preference.Enabled})
 }
 
 func (h soundPreferenceHandler) set(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		writeBodyError(w, err, "Expected application/json", "Invalid JSON")
+	request := new(protocol.SoundPreference)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		writeProtoRequestError(w, err, "Invalid sound preference request")
 		return
 	}
-	raw, exists := body["enabled"]
-	if !exists || len(body) != 1 || string(raw) != "true" && string(raw) != "false" {
+	if request.Enabled == nil {
 		responseError(w, http.StatusBadRequest, "Expected only an enabled boolean")
 		return
 	}
-	var preference models.SoundPreference
-	if err := json.Unmarshal(raw, &preference.Enabled); err != nil {
-		responseError(w, http.StatusBadRequest, "Expected only an enabled boolean")
-		return
-	}
+	preference := models.SoundPreference{Enabled: request.GetEnabled()}
 	if h.store == nil {
 		responseError(w, http.StatusServiceUnavailable, "Sound preference could not be saved")
 		return
@@ -97,5 +89,5 @@ func (h soundPreferenceHandler) set(w http.ResponseWriter, r *http.Request) {
 		responseError(w, http.StatusServiceUnavailable, "Sound preference could not be saved")
 		return
 	}
-	writeJSON(w, http.StatusOK, saved)
+	_ = writeProtoResponse(w, http.StatusOK, &protocol.SoundPreference{Enabled: &saved.Enabled})
 }

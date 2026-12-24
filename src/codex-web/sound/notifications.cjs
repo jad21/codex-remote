@@ -15,6 +15,7 @@ function createSoundNotifications({
   const volumes = { completed: 100, question: 100 };
   let enabled = false;
   let primed = false;
+  let activationRevision = 0;
   let activation = Promise.resolve(false);
 
   function report(error) {
@@ -101,6 +102,7 @@ function createSoundNotifications({
     // Debe llamarse directamente desde el clic/tap de «Activar sonidos» para obtener activación del navegador.
     unlock() {
       if (primed) return activation;
+      const current = ++activationRevision;
       enabled = true;
       try {
         const preparations = [];
@@ -124,6 +126,7 @@ function createSoundNotifications({
           }));
         }
         activation = Promise.all(preparations).then((results) => {
+          if (current !== activationRevision) return false;
           const unlocked = results.length > 0 && results.every(Boolean);
           primed = unlocked;
           enabled = unlocked;
@@ -137,7 +140,7 @@ function createSoundNotifications({
       }
       return activation;
     },
-    disable() { enabled = false; primed = false; },
+    disable() { activationRevision++; enabled = false; primed = false; },
     isEnabled: () => enabled,
     async notify(event) {
       if (!event || !['completed', 'question'].includes(event.kind)
@@ -159,6 +162,8 @@ function createSoundNotifications({
 // Conserva niveles confirmados y falla explícitamente si no se guardan.
 function createSoundVolumeController({ notifications, fetch: request = globalThis.fetch }) {
   let saved = { completed: 100, question: 100 };
+  let revision = 0;
+  let loadSequence = 0;
   function apply(value) {
     if (!value || !['completed', 'question'].every((kind) => Number.isInteger(value[kind]) && value[kind] >= 0 && value[kind] <= 100)) throw new Error('Volumen inválido');
     saved = { completed: value.completed, question: value.question };
@@ -167,12 +172,16 @@ function createSoundVolumeController({ notifications, fetch: request = globalThi
   }
   return {
     current: () => ({ ...saved }),
-    async load() {
-      const response = await request('/api/preferences/sound/volume');
+    async load(canApply = () => true) {
+      const current = revision;
+      const sequence = ++loadSequence;
+      const response = await request('/api/preferences/sound/volume', { cache: 'no-store' });
       if (!response.ok) throw new Error('No se pudieron cargar los volúmenes');
-      return apply(await response.json());
+      const value = await response.json();
+      return current === revision && sequence === loadSequence && canApply() ? apply(value) : { ...saved };
     },
     async save(kind, volume) {
+      revision++;
       try {
         const response = await request('/api/preferences/sound/volume', {
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, volume }),
@@ -197,6 +206,8 @@ function mountSoundPreviewControls(doc, AudioClass) {
   const controller = createSoundVolumeController({ notifications: preview });
   const sliders = {};
   const values = {};
+  let editing = false;
+  let refreshing = false;
   function render(levels) {
     for (const kind of ['completed', 'question']) {
       sliders[kind].value = String(levels[kind]);
@@ -218,27 +229,42 @@ function mountSoundPreviewControls(doc, AudioClass) {
     volume.setAttribute('aria-label', volumeLabel);
     const value = doc.createElement('output'); value.textContent = '100 %';
     sliders[kind] = volume; values[kind] = value;
-    volume.addEventListener('input', () => { preview.setVolume(kind, Number(volume.value)); value.textContent = `${volume.value} %`; });
+    volume.addEventListener('input', () => { editing = true; preview.setVolume(kind, Number(volume.value)); value.textContent = `${volume.value} %`; });
     volume.addEventListener('change', async () => {
       for (const slider of Object.values(sliders)) slider.disabled = true;
       try { render(await controller.save(kind, Number(volume.value))); status.textContent = 'Volumen guardado.'; }
       catch (_) { render(controller.current()); status.textContent = 'No se pudo guardar el volumen.'; }
-      finally { for (const slider of Object.values(sliders)) slider.disabled = false; }
+      finally { editing = false; for (const slider of Object.values(sliders)) slider.disabled = false; }
     });
     group.append(button, volume, value);
     controls.append(group);
   }
   section.insertBefore(controls, status);
-  void controller.load().then((levels) => {
-    render(levels);
-    for (const slider of Object.values(sliders)) slider.disabled = false;
-  }).catch(() => { status.textContent = 'No se pudieron cargar los volúmenes.'; });
+  async function refresh() {
+    if (editing || refreshing) return;
+    refreshing = true;
+    try {
+      const levels = await controller.load(() => !editing);
+      if (!editing) {
+        render(levels);
+        for (const slider of Object.values(sliders)) slider.disabled = false;
+      }
+    } catch (_) { status.textContent = 'No se pudieron cargar los volúmenes.'; }
+    finally { refreshing = false; }
+  }
+  void refresh();
+  doc.defaultView?.addEventListener('focus', refresh);
+  doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') void refresh(); });
+  globalThis.setInterval(() => { if (doc.visibilityState === 'visible') void refresh(); }, 15000);
 }
 
 // Sincroniza la preferencia SQLite y deja el desbloqueo de audio ligado a un gesto real.
 function createSoundPreferenceController({ notifications, fetch: request = globalThis.fetch, toggle, activation, status }) {
-  let changedByUser = false;
+  let revision = 0;
+  let loadSequence = 0;
+  let saving = false;
   let savedEnabled = false;
+  let activating = false;
 
   function render(message = '') {
     const audioUnlocked = notifications.isEnabled();
@@ -265,24 +291,49 @@ function createSoundPreferenceController({ notifications, fetch: request = globa
     return saved;
   }
 
+  // Solo una interacción genuina permite preparar audio sin cambiar la preferencia compartida.
+  async function activateAudio() {
+    if (!savedEnabled || activating) return false;
+    activating = true;
+    try {
+      const unlocked = await notifications.unlock();
+      if (!savedEnabled) { notifications.disable(); render(); return false; }
+      if (!unlocked || !notifications.isEnabled()) {
+        render('La preferencia sigue guardada, pero el navegador bloqueó el audio.');
+        return false;
+      }
+      render('Sonidos activados en este navegador; la preferencia ya estaba guardada.');
+      return true;
+    } catch (_) {
+      notifications.disable();
+      render('El navegador bloqueó el audio. Vuelve a autorizarlo desde aquí.');
+      return false;
+    } finally { activating = false; }
+  }
+
   return {
     async load() {
+      if (saving) return false;
+      const currentRevision = revision;
+      const sequence = ++loadSequence;
       try {
-        const response = await request('/api/preferences/sound');
+        const response = await request('/api/preferences/sound', { cache: 'no-store' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const preference = await response.json();
         if (typeof preference?.enabled !== 'boolean') throw new Error('Respuesta inválida');
-        if (changedByUser) return true;
+        if (saving || currentRevision !== revision || sequence !== loadSequence) return true;
         savedEnabled = preference.enabled;
+        if (!savedEnabled && notifications.isEnabled()) notifications.disable();
         render();
         return true;
       } catch (_) {
-        if (!changedByUser) render('No se pudo cargar la preferencia de sonido.');
+        if (currentRevision === revision && sequence === loadSequence) render('No se pudo cargar la preferencia de sonido.');
         return false;
       }
     },
     async toggle() {
-      changedByUser = true;
+      revision++;
+      saving = true;
       const enabling = !savedEnabled;
       toggle.disabled = true;
       try {
@@ -307,27 +358,18 @@ function createSoundPreferenceController({ notifications, fetch: request = globa
         render('No se pudo guardar la preferencia de sonido.');
         return false;
       } finally {
+        saving = false;
         toggle.disabled = false;
       }
     },
-    async activateAudio() {
-      if (!savedEnabled) return false;
-      try {
-        const unlocked = await notifications.unlock();
-        if (!unlocked || !notifications.isEnabled()) {
-          render('La preferencia sigue guardada, pero el navegador bloqueó el audio.');
-          return false;
-        }
-        render('Sonidos activados en este navegador; la preferencia ya estaba guardada.');
-        return true;
-      } catch (_) {
-        notifications.disable();
-        render('El navegador bloqueó el audio. Vuelve a autorizarlo desde aquí.');
-        return false;
-      }
+    activateAudio,
+    activateFromInteraction(event) {
+      if (!event?.isTrusted || !savedEnabled || notifications.isEnabled()) return Promise.resolve(false);
+      return activateAudio();
     },
     receive(preference) {
-      if (typeof preference?.enabled !== 'boolean') return;
+      if (saving || typeof preference?.enabled !== 'boolean') return;
+      revision++;
       savedEnabled = preference.enabled;
       if (!savedEnabled && notifications.isEnabled()) notifications.disable();
       render(savedEnabled ? 'Preferencia de sonido actualizada desde otra pestaña.' : 'Sonidos desactivados en otra pestaña.');
@@ -372,6 +414,17 @@ function mountSoundPreferenceControls(doc, AudioClass) {
     event.preventDefault();
     void controller.activateAudio();
   });
+  // El navegador puede exigir un gesto propio aunque la preferencia global ya esté activa.
+  const activateFromInteraction = (event) => {
+    if (event.target === toggle || toggle.contains?.(event.target) || event.target === activation || activation?.contains?.(event.target)) return;
+    void controller.activateFromInteraction(event);
+  };
+  doc.addEventListener('pointerdown', activateFromInteraction, true);
+  doc.addEventListener('keydown', activateFromInteraction, true);
+  const refresh = () => { void controller.load(); };
+  doc.defaultView?.addEventListener('focus', refresh);
+  doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') refresh(); });
+  globalThis.setInterval(() => { if (doc.visibilityState === 'visible') refresh(); }, 15000);
   void controller.load();
 }
 

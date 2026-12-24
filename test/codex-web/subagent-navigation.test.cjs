@@ -159,3 +159,24 @@ test('el regreso muestra el título real del padre y conserva un respaldo claro'
   assert.deepEqual(parentReturnPresentation('  Proyecto Alfa  '), { text: '‹ Proyecto Alfa', label: 'Volver a la sesión principal: Proyecto Alfa' });
   assert.deepEqual(parentReturnPresentation(null), { text: '‹ Sesión principal', label: 'Volver a la sesión principal' });
 });
+
+test('el menú de subagentes se cierra únicamente al interactuar fuera', () => {
+  // Objetivo: cerrar el panel antes de abrir otro control sin impedir acciones internas.
+  // Flujo: panel abierto + toque externo → cerrar; panel o botón propios → conservar.
+  const { shouldDismissSubagentPanel } = require('../../src/codex-web/threads/navigation.cjs');
+  assert.equal(shouldDismissSubagentPanel({expanded:true,insidePanel:false,insideTrigger:false}), true);
+  assert.equal(shouldDismissSubagentPanel({expanded:true,insidePanel:true,insideTrigger:false}), false);
+  assert.equal(shouldDismissSubagentPanel({expanded:true,insidePanel:false,insideTrigger:true}), false);
+  assert.equal(shouldDismissSubagentPanel({expanded:false,insidePanel:false,insideTrigger:false}), false);
+});
+
+test('el cierre externo espera 1,5 segundos y puede cancelarse', () => {
+  // Objetivo: retrasar el cierre sin afectar una reapertura o interacción posterior.
+  // Flujo: toque externo → temporizador; toque interno → cancelación; nuevo toque → cierre.
+  const { createDelayedSubagentClose } = require('../../src/codex-web/threads/navigation.cjs');
+  let next=0, closed=0; const timers=new Map();
+  const scheduler=createDelayedSubagentClose({close:()=>{closed++},setTimer:(fn,ms)=>{const id=++next;timers.set(id,{fn,ms});return id},clearTimer:id=>timers.delete(id)});
+  scheduler.schedule(); assert.equal(timers.get(1).ms,1500); assert.equal(closed,0);
+  scheduler.cancel(); assert.equal(timers.size,0);
+  scheduler.schedule(); timers.get(2).fn(); assert.equal(closed,1);
+});

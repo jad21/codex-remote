@@ -92,3 +92,15 @@
 - 4177 respondió health con backend Unix, `GET /api/preferences/sound` y la primera página de sesiones (50, con más páginas); no se mostraron contenidos ni se enviaron mensajes.
 - En fixture aislado se comprobaron guardado y recarga de preferencia, reproducción sintética de ambos eventos, pegado de imagen y pregunta asíncrona con opción y texto adicional sin envío automático. Se reutilizó la misma ventana; el fixture temporal se detuvo.
 - Pendiente validación del pegado en el Android real del usuario; HTTP por IP conserva las limitaciones del navegador. La instalación PWA queda planificada, sin cambios de red o autenticación.
+
+### Preferencia compartida de tema
+
+- El identificador del tema se conserva en la base SQLite de preferencias, independientemente de la activación y los volúmenes de sonido.
+- La primera selección local existente se migra solo si la base aún no tiene tema; las selecciones posteriores se guardan y se recuperan al abrir o reenfocar desde otro dispositivo. Los errores de sincronización se muestran en configuración.
+- Validado con pruebas Go con `-race`, 36 pruebas Python, pruebas JavaScript y dos clientes simulados. Reiniciado solo 4177; verificados daemon compartido, estado de sonido y continuidad de 4176.
+
+### Sincronización del sonido entre navegadores
+
+- Activación y volúmenes se consultan al abrir, reenfocar y periódicamente mientras la página está visible; las lecturas tardías no pisan ajustes recientes.
+- Cada navegador prepara audio únicamente desde una interacción auténtica, sin modificar la preferencia global; una desactivación remota cancela desbloqueos pendientes.
+- Verificación: pruebas de dos navegadores simulados, carreras de lectura y desbloqueo, avisos y volúmenes; 36 pruebas Python y regresión JavaScript sin abrir ventanas nuevas. La preferencia real se comprobó mediante GET, sin modificarla.

@@ -7,24 +7,39 @@ function contextSnapshot(usage) {
 }
 
 // Mantiene un resumen accesible y deja claro cuando el servidor no aportó contexto.
-function contextIndicatorPresentation(snapshot) {
+function contextIndicatorPresentation(snapshot, restored = false) {
   if (!snapshot) return { available: false, value: null, ariaLabel: 'Contexto no disponible', description: 'Contexto no disponible' };
-  const description = `Contexto disponible: ${snapshot.remaining}% · ${snapshot.used.toLocaleString()} / ${snapshot.window.toLocaleString()} tokens usados`;
-  return { available: true, value: snapshot.remaining, ariaLabel: `Contexto disponible: ${snapshot.remaining}%`, description };
+  const description = `Contexto disponible: ${snapshot.remaining}% · ${snapshot.used.toLocaleString()} / ${snapshot.window.toLocaleString()} tokens usados${restored ? ' · último dato recibido' : ''}`;
+  return { available: true, value: snapshot.remaining, ariaLabel: `Contexto disponible: ${snapshot.remaining}%${restored ? ', último dato recibido' : ''}`, description };
 }
 
 // Aísla los datos por sesión para no atribuir el contexto de otro chat al actual.
-function createContextStore() {
+function createContextStore(storage = null) {
   const sessions = new Map();
+  const restored = new Set();
+  const keyFor = threadId => `codex-web-context-v1:${threadId}`;
+  const remove = threadId => { try { storage?.removeItem(keyFor(threadId)); } catch {} };
   return {
     update(threadId, usage) {
       const snapshot = contextSnapshot(usage);
-      if (snapshot) sessions.set(threadId, snapshot);
-      else sessions.delete(threadId);
+      restored.delete(threadId);
+      if (snapshot) {
+        sessions.set(threadId, snapshot);
+        try { storage?.setItem(keyFor(threadId), JSON.stringify({ used: snapshot.used, window: snapshot.window })); } catch {}
+      } else { sessions.delete(threadId); remove(threadId); }
       return snapshot;
     },
-    get: (threadId) => sessions.get(threadId) || null,
-    clear: (threadId) => sessions.delete(threadId),
+    get(threadId) {
+      if (sessions.has(threadId)) return sessions.get(threadId);
+      try {
+        const saved = JSON.parse(storage?.getItem(keyFor(threadId)) || 'null');
+        const snapshot = contextSnapshot({ last: { totalTokens: saved?.used }, modelContextWindow: saved?.window });
+        if (snapshot) { sessions.set(threadId, snapshot); restored.add(threadId); return snapshot; }
+      } catch {}
+      return null;
+    },
+    isRestored: threadId => restored.has(threadId),
+    clear(threadId) { sessions.delete(threadId); restored.delete(threadId); remove(threadId); },
   };
 }
 

@@ -6,16 +6,24 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 )
 
 func (s service) threadQuestions(w http.ResponseWriter, r *http.Request) {
-	body, err := readObject(w, r)
-	if err != nil {
-		responseError(w, http.StatusBadRequest, "Invalid question status request")
+	request := new(protocol.ThreadQuestionsRequest)
+	if err := readProtoRequest(r, request, 1<<20); err != nil {
+		status := http.StatusBadRequest
+		if err == errProtoContentType {
+			status = http.StatusUnsupportedMediaType
+		} else if err == errProtoTooLarge {
+			status = http.StatusRequestEntityTooLarge
+		}
+		responseError(w, status, "Invalid question status request")
 		return
 	}
-	var threadID string
-	if json.Unmarshal(body["threadId"], &threadID) != nil || threadID == "" {
+	threadID := request.GetThreadId()
+	if threadID == "" {
 		responseError(w, http.StatusBadRequest, "Invalid question status request")
 		return
 	}
@@ -30,7 +38,12 @@ func (s service) threadQuestions(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	response := &protocol.ThreadQuestionsResponse{ThreadId: threadID}
+	if value, ok := result["turnId"].(string); ok {
+		response.TurnId = &value
+	}
+	response.Pending, _ = result["pending"].(bool)
+	_ = writeProtoResponse(w, http.StatusOK, response)
 }
 
 func (s service) pendingQuestions(ctx context.Context, threadID string) (map[string]any, error) {

@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+import "codexweb/v1/common.proto";
+
+// Objetivo: definir contratos binarios para pins y preferencias persistidas.
+message PinsResponse {
+  string store_id = 1;
+  int64 revision = 2;
+  repeated string thread_ids = 3;
+}
+message PinUpdateRequest { string thread_id = 1; optional bool pinned = 2; }
+message PinMigrationRequest { repeated string thread_ids = 1; }
+message SoundPreference { optional bool enabled = 1; }
+message SoundVolumeRequest { string kind = 1; optional uint32 volume = 2; }
+message SoundVolumes { uint32 completed = 1; uint32 question = 2; }
+message ThemePreference {
+  oneof theme {
+    Empty unset = 1;
+    string theme_id = 2;
+  }
+}
+message ThemeInfo {
+  string id = 1;
+  string name = 2;
+  string mode = 3;
+  map<string, string> colors = 4;
+}
+message ThemesResponse {
+  repeated ThemeInfo themes = 1;
+  uint32 invalid_count = 2;
+  string fallback = 3;
+}
+message PublicConfig {
+  string default_cwd = 1;
+  string workspace_root = 2;
+  JsonValue chat_defaults = 3;
+  bool show_tool_activity = 4;
+  uint64 history_chunk_bytes = 5;
+  bool thread_list_http = 6;
+  UploadLimits uploads = 7;
+  string version = 8;
+}
+message UploadLimits {
+  uint64 max_bytes = 1;
+  uint32 max_files = 2;
+  uint64 max_total_bytes = 3;
+}

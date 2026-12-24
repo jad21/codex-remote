@@ -84,6 +84,9 @@
      <script src="/static/account.js" defer></script>
 -    <script src="/static/app.js" defer></script>
 +    <link rel="stylesheet" href="/codex-web/workspaces.css">
++    <script src="/codex-web/protocol/runtime.js" defer></script>
++    <script src="/codex-web/protocol/generated.js" defer></script>
++    <script src="/codex-web/protocol/client.js" defer></script>
 +    <script src="/codex-web/grouping.js" defer></script>
 +    <script src="/codex-web/context/usage.js" defer></script>
 +    <script src="/codex-web/context/widget.js" defer></script>

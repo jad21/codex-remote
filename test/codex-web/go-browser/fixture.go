@@ -34,9 +34,10 @@ func main() {
 		StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web"),
 		InstructionsPath: filepath.Join(root, "vendor/sjtrny-codex-web/codex-web-instructions.md"),
 		DefaultCWD:       root, WorkspaceRoot: root, UploadDir: filepath.Join(temporary, "uploads"), UploadHostDir: filepath.Join(temporary, "visible"), StateDir: filepath.Join(temporary, "state"),
-		AppServerURL: "ws" + strings.TrimPrefix(backend.URL, "http"), Host: "127.0.0.1", Port: fixturePort(),
+		AppServerURL: "ws" + strings.TrimPrefix(backend.URL, "http"), Host: "127.0.0.1", Port: fixturePort(), HistoryChunkBytes: 1_000_000,
 		ChatDefaults:     map[string]string{"model": "gpt-6-astra", "effort": "medium", "serviceTier": "", "personality": "none", "summary": "auto", "approvalPolicy": "on-request", "permissions": ":workspace"},
 		ShowToolActivity: true,
+		AccessCode:       "000042",
 	}
 	handler, err := app.New(settings)
 	if err != nil {
@@ -80,13 +81,28 @@ func fakeAppServer(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
+			Params json.RawMessage `json:"params"`
 		}
 		if json.Unmarshal(raw, &request) != nil || len(request.ID) == 0 {
 			continue
 		}
 		result := json.RawMessage(`{}`)
-		if request.Method == "thread/list" || request.Method == "thread/turns/list" || request.Method == "thread/items/list" {
-			result = json.RawMessage(`{"data":[],"nextCursor":null}`)
+		if request.Method == "thread/list" {
+			result = json.RawMessage(`{"data":[{"id":"thread-fixture","name":"Browser fixture","cwd":"/workspace","createdAt":1767225600,"updatedAt":1767225600,"recencyAt":1767225600,"status":{"type":"active","activeFlags":["waitingOnUserInput"]}}],"nextCursor":null}`)
+		} else if request.Method == "thread/read" || request.Method == "thread/resume" {
+			result = json.RawMessage(`{"thread":{"id":"thread-fixture","name":"Browser fixture","createdAt":1767225600,"turns":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]},{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]}]}]}]}}`)
+		} else if request.Method == "thread/turns/list" {
+			result = json.RawMessage(`{"data":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[]}],"nextCursor":null}`)
+		} else if request.Method == "thread/items/list" {
+			var parameters struct {
+				Cursor *string `json:"cursor"`
+			}
+			_ = json.Unmarshal(request.Params, &parameters)
+			if parameters.Cursor != nil && *parameters.Cursor == "item-page-2" {
+				result = json.RawMessage(`{"data":[{"turnId":"turn-fixture","item":{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]}}],"nextCursor":null}`)
+			} else {
+				result = json.RawMessage(`{"data":[{"turnId":"turn-fixture","item":{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]}]}}],"nextCursor":"item-page-2"}`)
+			}
 		} else if request.Method == "model/list" {
 			result = json.RawMessage(`{"data":[{"model":"gpt-6-astra"}],"nextCursor":null}`)
 		}

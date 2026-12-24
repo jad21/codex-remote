@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+import "codexweb/v1/common.proto";
+
+// Objetivo: mantener orden, cursores y reinicios del historial en streams delimitados.
+message HistoryRequest { string thread_id = 1; string cursor = 2; }
+message HistoryRecord { JsonValue value = 1; }
+message HistoryFragment { bytes data = 1; }
+message HistoryReset { string cursor = 1; }
+message HistoryHeader { optional string next_cursor = 1; bool reset = 2; }
+message HistoryStreamRecord {
+  oneof record {
+    HistoryFragment fragment = 1;
+    HistoryReset reset = 2;
+    ApiError error = 3;
+    Empty complete = 4;
+    HistoryHeader header = 5;
+  }
+}
+
+// Objetivo: distinguir progreso, resultado y cierre de una búsqueda incremental.
+message SearchRequest {
+  string q = 1;
+  string sort = 2;
+  optional string from = 3;
+  optional string to = 4;
+  string timezone = 5;
+  optional uint32 limit = 6;
+}
+message SearchMatch {
+  string thread_id = 1;
+  string turn_id = 2;
+  string item_id = 3;
+  string message_id = 4;
+  string thread_title = 5;
+  string title = 6;
+  string role = 7;
+  string snippet = 8;
+  string matched_text = 9;
+  string timestamp = 10;
+  string created_at = 11;
+  string timestamp_source = 12;
+  string date_source = 13;
+}
+message SearchProgress {
+  repeated SearchMatch results = 1;
+  uint32 total = 2;
+  bool truncated = 3;
+  bool partial = 4;
+  uint32 skipped_threads = 5;
+  uint32 scanned_threads = 6;
+  uint32 total_threads = 7;
+  bool done = 8;
+  string timezone = 9;
+}
+message SearchResponse {
+  repeated SearchMatch results = 1;
+  uint32 total = 2;
+  bool truncated = 3;
+  bool partial = 4;
+  uint32 skipped_threads = 5;
+  bool timed_out = 6;
+  string timezone = 7;
+}
+message SearchStreamRecord {
+  oneof record {
+    SearchProgress progress = 1;
+    SearchResponse response = 2;
+    ApiError error = 3;
+  }
+}

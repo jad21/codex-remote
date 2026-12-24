@@ -1,9 +1,79 @@
+// Recupera el evento ya cacheado sin modificar el historial ni la sesión.
+function cachedActivityItem(activity) {
+  const entry = typeof state !== 'undefined' ? [...state.items.values()].find((item) => item.node === activity) : null;
+  const thread = entry && typeof cachedThread === 'function' ? cachedThread(entry.threadId, false)?.thread : null;
+  const turn = thread?.turns?.find((item) => item.id === entry?.turnId);
+  const item = turn?.items?.find((candidate) => String(candidate.id) === entry?.itemId);
+  return { entry, item };
+}
+
+// Ofrece diagnóstico de identidad sin publicar prompts ni variables en el detalle.
+function setAgentDiagnostic(activity, enabled) {
+  const summary = activity.querySelector(':scope > summary');
+  const body = activity.querySelector(':scope > pre');
+  if (!summary || !body) return;
+  if (!enabled) {
+    if (activity.dataset.agentDiagnostic) activity.open = true;
+    delete activity.dataset.agentDiagnostic;
+    return;
+  }
+  if (!activity.dataset.agentDiagnostic) {
+    activity.dataset.agentDiagnostic = 'true';
+    activity.dataset.diagnosticOpen = 'false';
+    if (!activity.dataset.diagnosticBound) {
+      activity.dataset.diagnosticBound = 'true';
+      summary.addEventListener('click', () => { activity.dataset.diagnosticOpen = String(!activity.open); });
+    }
+  }
+  activity.open = activity.dataset.diagnosticOpen === 'true';
+  const { item } = cachedActivityItem(activity);
+  const diagnostic = typeof threadActivityDomain !== 'undefined' ? threadActivityDomain.agentActivityDiagnostic(item) : { detalle: 'No disponible' };
+  body.textContent = JSON.stringify(diagnostic, null, 2);
+}
+
+// Consulta IDs explícitos y enlaza solo sesiones cuya filiación confirme el daemon.
+function resolveActivityTargets({ activity, action, document, onOpen }) {
+  if (typeof rpc !== 'function' || typeof threadActivityDomain === 'undefined') return;
+  const { entry, item } = cachedActivityItem(activity);
+  const ids = threadActivityDomain.threadActivityPresentation(item)?.targetIds || [];
+  if (!entry?.threadId || !ids.length) return;
+  const key = `${entry.threadId}:${ids.join(',')}`;
+  if (activity.dataset.identityLookup === key) return;
+  activity.dataset.identityLookup = key;
+  Promise.allSettled(ids.map((id) => threadActivityDomain.resolveConfirmedAgent(entry.threadId, id,
+    (threadId) => rpc('thread/read', { threadId, includeTurns: false })))).then((found) => {
+    if (!activity.isConnected || activity.dataset.identityLookup !== key) return;
+    const targets = found.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
+    if (found.some((result) => result.status === 'rejected')) activity.title = 'No se pudieron consultar todas las identidades de subagentes.';
+    if (targets.length) appendConfirmedTargets({ activity, action, targets, document, onOpen });
+  });
+}
+
 // Objetivo: renderizar nombres de subagentes como controles hermanos de summary para evitar controles anidados.
 function appendConfirmedTargets({ activity, action, targets, document, onOpen }) {
-  if (!activity || !document || !Array.isArray(targets) || !targets.some((target) => target?.id)) return false;
+  if (!activity || !document || !Array.isArray(targets)) return false;
   const summary = activity.querySelector(':scope > summary');
   const title = summary?.querySelector('.activity-title');
   if (!summary || !title) return false;
+  const unknown = !targets.some((target) => typeof target?.name === 'string' && target.name.trim() && target.name !== 'Subagente');
+  setAgentDiagnostic(activity, unknown);
+  if (unknown) resolveActivityTargets({ activity, action, document, onOpen });
+  if (action === 'Esperando subagentes' && !targets.some((target) => target?.id)) {
+    // La lista es contexto actual: el daemon no identifica a quién esperaba ese evento.
+    activity.dataset.unattributedWait = 'true';
+    const entry = typeof state !== 'undefined' ? [...state.items.values()].find((item) => item.node === activity) : null;
+    const children = typeof threadSubagentsWidget !== 'undefined' ? threadSubagentsWidget.threads() : [];
+    targets = typeof threadActivityDomain !== 'undefined' ? threadActivityDomain.availableWaitTargets(entry?.threadId, children) : [];
+    if (!targets.length) {
+      activity.querySelector(':scope > .collab-activity-targets')?.remove();
+      title.textContent = 'Esperando subagentes · destinatario no informado';
+      return false;
+    }
+    action = 'Esperando subagentes (destino no informado) · Agentes de la sesión';
+  } else {
+    delete activity.dataset.unattributedWait;
+  }
+  if (!targets.some((target) => target?.id)) return false;
   activity.querySelector(':scope > .collab-activity-targets')?.remove();
   title.textContent = `${action} · `;
   const group = document.createElement('span');
@@ -109,3 +179,12 @@ function renderCompactTool(activity, presentation, document) {
 const threadActivityDOM = { appendConfirmedTargets, renderCompactTool };
 if (typeof module !== 'undefined') module.exports = threadActivityDOM;
 if (typeof globalThis !== 'undefined') globalThis.CodexThreadActivityDOM = threadActivityDOM;
+if (typeof document !== 'undefined') {
+  // Actualiza los enlaces cuando llegan o cambian las relaciones confirmadas del daemon.
+  document.addEventListener('subagents-changed', () => {
+    for (const activity of document.querySelectorAll('.collab-activity[data-unattributed-wait="true"]')) {
+      appendConfirmedTargets({ activity, action: 'Esperando subagentes', targets: [], document,
+        onOpen: (id) => { void openThread(id); } });
+    }
+  });
+}

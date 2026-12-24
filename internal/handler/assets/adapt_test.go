@@ -3,33 +3,32 @@ package assets
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jad21/remoto/internal/config"
 )
 
-// Objetivo: producir exactamente la salida de app.py/adapter.py para upstream fijado.
-// Flujo: cargar upstream y referencia generada → adaptar en Go → comparación byte por byte.
-func TestPinnedAdaptationMatchesExistingReference(t *testing.T) {
+// Objetivo: verificar que la adaptación versionada sirve los codecs y negocia WebSocket Protobuf.
+// Flujo: cargar upstream fijado → aplicar parches estrictos → comprobar scripts y sobre binario.
+func TestPinnedAdaptationIncludesProtobufTransport(t *testing.T) {
 	root, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := config.Settings{
-		StaticDir:      filepath.Join(root, "vendor/sjtrny-codex-web/static"),
-		CustomAssetDir: filepath.Join(root, "src/codex-web"),
-	}
+	settings := config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")}
 	handler, err := New(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, got := range map[string]string{"index.html": handler.index, "app.js": handler.application} {
-		want, err := os.ReadFile(filepath.Join(settings.CustomAssetDir, "generated", name))
-		if err != nil {
-			t.Fatal(err)
+	for _, want := range []string{"/codex-web/protocol/runtime.js", "/codex-web/protocol/generated.js", "/codex-web/protocol/client.js"} {
+		if !strings.Contains(handler.index, want) {
+			t.Fatalf("adapted index missing %q", want)
 		}
-		if string(want) != got {
-			t.Fatalf("Go adaptation differs from existing Python reference for %s", name)
+	}
+	for _, want := range []string{"CodexWebProtocolClient.encodeRPC(message)", "codexweb.protobuf.v1", "CodexWebProtocolClient.decodeRPC(event.data)"} {
+		if !strings.Contains(handler.application, want) {
+			t.Fatalf("adapted application missing %q", want)
 		}
 	}
 }
