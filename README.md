@@ -21,12 +21,14 @@ node --test test/codex-web/*.test.cjs
 python3 -m unittest discover -s test/codex-web -p 'test_*.py'
 ```
 
-Las pruebas diferenciales Python requieren `uv` y Python 3.12. Se usa `-mod=mod` porque `vendor/` contiene recursos de interfaz y no es un directorio de dependencias Go.
+Las pruebas Python son opcionales y solo están disponibles si sus archivos se conservan localmente: Git los ignora y no están incluidos en un checkout nuevo. Las pruebas diferenciales requieren `uv` y Python 3.12. Se usa `-mod=mod` porque `vendor/` contiene recursos de interfaz y no es un directorio de dependencias Go.
 
 ## Organización
 
 - `src/codex-web/` y `test/codex-web/`: código y pruebas de la interfaz principal.
 - `internal/` y `cmd/cli/`: backend Go y entrada de la aplicación.
 - `vendor/sjtrny-codex-web/`: distribución upstream usada para los recursos del navegador.
-- `test/codex-web/reference/`: adaptación Python conservada exclusivamente como referencia de pruebas.
+- `test/codex-web/reference/`: adaptación Python local, no versionada, conservada exclusivamente como referencia de pruebas cuando esté disponible.
 - `.codex-web-data/`: datos persistentes de Codex Web; conserva su ruta.
+
+El backend de Codex Web está implementado en Go. Los archivos Python y sus cachés se mantienen fuera de Git; esto también afecta al código Python de la distribución upstream. El comando `make run` de Redex utiliza una instalación Python local bajo `third_party/`, que tampoco está versionada.

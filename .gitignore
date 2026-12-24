@@ -4,3 +4,9 @@ node_modules/
 /.codex-web-data/
 /.playwright-cli/
 /third_party/
+
+# El código y los artefactos Python permanecen solo en el entorno local.
+*.py
+*.pyi
+*.py[cod]
+__pycache__/
