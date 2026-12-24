@@ -378,19 +378,23 @@
 .agent-toast { touch-action: pan-y; }
 
 /* La cola y las preguntas estructuradas exponen estado y opciones sin competir con el borrador. */
-.submission-mode-label { display: inline-flex; align-items: center; min-width: 44px; }
+/* Envío y modo comparten una única superficie, sin fusionar controles accesibles. */
+.submission-control { display: inline-flex; align-items: stretch; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--button-bg); overflow: hidden; }
+.submission-control #send { min-width: 44px; min-height: 42px; border: 0; border-radius: 0; background: transparent; }
+.submission-mode-label { display: inline-flex; align-items: center; border-left: 1px solid var(--border); }
 .submission-mode-label[hidden] { display: none !important; }
 #submission-mode {
-  min-height: 40px;
-  max-width: 132px;
-  padding: 4px 24px 4px 8px;
-  border: 1px solid var(--border, #ffffff30);
-  border-radius: 8px;
+  min-height: 42px;
+  width: 87px;
+  padding: 4px 3px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   font-size: .78rem;
 }
+#submission-mode option { background: var(--control-bg, #222); color: var(--text, #fff); }
 #submission-mode:focus-visible, .structured-question button:focus-visible,
 .structured-question :is(input, textarea):focus-visible {
   outline: 2px solid var(--focus, #55aaff);
@@ -413,9 +417,17 @@
 .structured-question-other { min-width: 0; min-height: 40px; padding: 8px; border: 1px solid var(--border, #ffffff30); border-radius: 8px; background: var(--surface, #16191f); color: inherit; font: inherit; resize: vertical; }
 .structured-question-submit { justify-self: end; min-height: 44px; padding: 8px 14px; }
 @media (max-width: 600px) {
-  #submission-mode { max-width: 116px; font-size: .7rem; }
+  #submission-mode { width: 80px; font-size: .75rem; }
   .composer-tools { flex-wrap: wrap; }
 }
+
+/* Las miniaturas son compactas y el diálogo mantiene la imagen dentro de la pantalla. */
+.message-attachment.image-attachment { width: min(180px, 100%); }
+.image-attachment .attachment-preview { width: 100%; height: 100px; object-fit: contain; }
+.image-preview-dialog { position: fixed; max-width: min(94vw, 1100px); max-height: 92dvh; padding: 42px 12px 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel-bg); }
+.image-preview-dialog::backdrop { background: #000b; }
+.image-preview-dialog img { display: block; max-width: 100%; max-height: calc(92dvh - 70px); object-fit: contain; }
+.image-preview-close { position: absolute; top: 4px; right: 5px; min-width: 38px; min-height: 34px; font-size: 1.5rem; }
 
 @media (hover: none) {
   .composer-fold-toggle { opacity: .3; }
