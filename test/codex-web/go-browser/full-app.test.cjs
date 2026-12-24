@@ -67,6 +67,8 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await qrPage.reload({ waitUntil: 'domcontentloaded' });
     await qrPage.waitForSelector('#prompt', { timeout: 15000 });
     assert.equal(await qrPage.locator('#access-form').count(), 0, `remembered QR session survives navigation at ${width}px`);
+    // El cierre de sesión está en el menú lateral; en móvil debe abrirse antes de usarlo.
+    if (width <= 760) await qrPage.locator('#menu').click();
     await qrPage.getByRole('button', { name: /cerrar sesión/i }).click();
     await qrPage.waitForSelector('#access-form', { timeout: 10000 });
     assert.equal((await qrContext.cookies()).some((cookie) => cookie.name === 'codex_web_session'), false, `logout revokes the remembered cookie at ${width}px`);
