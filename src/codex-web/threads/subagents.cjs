@@ -134,8 +134,14 @@ function parentThreadToPrefetch(selection) {
   return selection.parentThreadId;
 }
 
+// Usa exclusivamente metadatos comunicados para el propio subagente.
+function subagentModelPresentation(thread) {
+  const value = (field) => typeof thread?.[field] === 'string' && thread[field].trim() ? thread[field].trim() : 'no disponible';
+  return `Modelo: ${value('model')} · Razonamiento: ${value('reasoningEffort')}`;
+}
+
 const subagentDomain = {
   directSubagents, createSubagentRegistry, formatSubagentLabel,
-  subagentTogglePresentation, parentThreadToPrefetch,
+  subagentTogglePresentation, parentThreadToPrefetch, subagentModelPresentation,
 };
 if (typeof module !== 'undefined') module.exports = subagentDomain;

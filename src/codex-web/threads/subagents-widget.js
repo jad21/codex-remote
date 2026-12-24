@@ -40,6 +40,7 @@ const threadSubagentsWidget = (() => {
   let registry = null;
   let navigation = null;
   let parentNameUpdate = null;
+  let metadataGeneration = 0;
   const knownParents = new Set();
 
   const returnButton = document.createElement('button');
@@ -57,7 +58,10 @@ const threadSubagentsWidget = (() => {
   const childFooter = document.createElement('footer');
   childFooter.className = 'subagent-footer';
   childFooter.hidden = true;
-  childFooter.append(returnButton);
+  const childMetadata = document.createElement('div');
+  childMetadata.className = 'subagent-metadata';
+  childMetadata.setAttribute('role', 'status');
+  childFooter.append(childMetadata, returnButton);
   chat.append(childFooter);
   topbar.append(readOnlyStatus);
   threadNavigationDomain.placeSessionControls({ topbar, childFooter, modelStatus, settings: settingsButton, trigger });
@@ -75,6 +79,21 @@ const threadSubagentsWidget = (() => {
     }) === 'child-footer';
   }
   function snapshot() { return parentId() ? registry?.get(parentId()) : null; }
+
+  // Consulta el subagente seleccionado, descartando respuestas de selecciones anteriores.
+  async function loadChildMetadata(threadId) {
+    const generation = ++metadataGeneration;
+    childMetadata.textContent = 'Modelo y razonamiento: consultando…';
+    try {
+      const result = await rpc('thread/read', { threadId, includeTurns: false });
+      if (generation !== metadataGeneration || selected().threadId !== threadId || !selected().isChild) return;
+      childMetadata.textContent = subagentDomain.subagentModelPresentation(result?.thread?.id === threadId ? result.thread : null);
+    } catch {
+      if (generation === metadataGeneration && selected().threadId === threadId && selected().isChild) {
+        childMetadata.textContent = subagentDomain.subagentModelPresentation(null);
+      }
+    }
+  }
 
   function announceLoaded(promise) {
     return promise.then((value) => {
@@ -265,6 +284,10 @@ const threadSubagentsWidget = (() => {
   function select(threadId, thread = null) {
     const previous = selected();
     const next = navigation.select(threadId, thread);
+    if (previous.threadId !== next.threadId || previous.isChild !== next.isChild) {
+      metadataGeneration++;
+      if (next.isChild) void loadChildMetadata(next.threadId);
+    }
     if (!next.isChild) knownParents.add(next.parentThreadId);
     if (previous.threadId !== next.threadId) expanded = false;
     const prefetchParent = subagentDomain.parentThreadToPrefetch(next);
@@ -278,6 +301,9 @@ const threadSubagentsWidget = (() => {
 
   function handleNotification(method, params) {
     const parent = parentId();
+    if (method === 'turn/started' && selected().isChild && params?.threadId === selected().threadId) {
+      void loadChildMetadata(selected().threadId);
+    }
     if (method === 'thread/name/updated' && params?.threadId === parent && typeof params.name === 'string' && params.name.trim()) {
       parentNameUpdate = { id: parent, name: params.name };
       render();
@@ -333,6 +359,7 @@ const threadSubagentsWidget = (() => {
     },
     connectionChanged() {
       if (parentId() && registry) void this.refresh();
+      if (selected().isChild) void loadChildMetadata(selected().threadId);
     },
   };
 })();

@@ -172,3 +172,12 @@ test('selection prefetches only its confirmed parent without opening or navigati
   assert.equal(parentThreadToPrefetch({threadId:'c', parentThreadId:null, classificationPending:true}), null);
   assert.equal(parentThreadToPrefetch({threadId:'p', parentThreadId:null, classificationPending:false}), null);
 });
+
+test('el pie del subagente muestra únicamente modelo y razonamiento comunicados', () => {
+  // Objetivo: conservar la procedencia real de cada dato, sin inferir desde la sesión principal.
+  // Flujo: metadatos completos o parciales → texto explícito; sin datos → no disponible.
+  const { subagentModelPresentation } = require('../../src/codex-web/threads/subagents.cjs');
+  assert.equal(subagentModelPresentation({model:'gpt-6',reasoningEffort:'high'}), 'Modelo: gpt-6 · Razonamiento: high');
+  assert.equal(subagentModelPresentation({model:'gpt-6'}), 'Modelo: gpt-6 · Razonamiento: no disponible');
+  assert.equal(subagentModelPresentation(null), 'Modelo: no disponible · Razonamiento: no disponible');
+});

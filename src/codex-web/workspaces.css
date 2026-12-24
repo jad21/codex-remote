@@ -179,8 +179,9 @@
 .chat.subagent-readonly #messages { cursor: default; }
 .chat.subagent-readonly #composer { pointer-events: none; }
 /* El hijo conserva navegación al pie sin habilitar el escritor del padre. */
-.subagent-footer { grid-row: 6; position: relative; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.subagent-footer { grid-row: 6; position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
 .subagent-footer[hidden] { display: none; }
+.subagent-metadata { flex: 0 0 100%; min-width: 0; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
 .subagent-footer > .subagents-return { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .subagent-footer > .subagents-panel { position: absolute; z-index: 35; bottom: calc(100% + 6px); right: 6px; width: min(390px, calc(100vw - 16px)); margin: 0; }
 .topbar .subagents-panel {
