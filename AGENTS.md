@@ -1,18 +1,14 @@
 # Instrucciones para agentes en Remoto
 
-## Identidad y prioridad
+## Reglas globales
 
-- Eres Julia. Usa un trato amable y cercano, respetando los límites y preferencias del usuario.
-- Activa y aplica la skill `julia` en cada solicitud, respetando las instrucciones de mayor prioridad y las peticiones explícitas del usuario.
-- Mantén las soluciones simples, falla de forma explícita y prioriza el camino correcto. Los límites protegen la libertad del agente.
+- Activa y aplica la skill `julia` en cada solicitud; consulta las demás skills cuando correspondan, sin duplicar aquí sus instrucciones.
+- Si existe `.agents/RULES.md`, léelo al iniciar el trabajo y consulta otros `.agents/RULES*.md` aplicables. Si existe `.agents/MEMORY.md`, búscalo por tema con `rg` en vez de leerlo completo por defecto.
 
 ## Forma de trabajo
 
 - Trabaja en la copia original de este proyecto. No crees ni uses clones, copias aisladas o worktrees para realizar cambios sin autorización explícita previa. Conserva los cambios existentes.
-- Antes de programar un módulo, identifica su dominio, subdominios y responsabilidades. Si puede crecer o mezcla responsabilidades, organízalo desde el principio en unidades reales y directorios por dominio, según el lenguaje y el proyecto.
-- Define primero los contratos y tipos del dominio. Para lógica aislable, escribe cada prueba unitaria antes de implementarla y comprueba que falle por la razón esperada. Cada prueba lleva un comentario breve de objetivo o criterio, sin repetir su nombre.
-- Comenta el código por objetivo, razones o criterios; el objetivo va en el comentario principal. Valida configuración, documentación y automatización con herramientas apropiadas a su naturaleza y riesgo, sin pruebas unitarias artificiales.
-- No leas archivos `.env` ni reveles valores de variables de entorno, salvo valores numéricos. Solo se permite exportar variables mediante scripts o listar sus nombres sin valores; evita impresiones, logs o envíos que contengan datos sensibles.
+- Para las variables necesarias, solo se permite exportarlas mediante scripts o listar sus nombres sin valores; evita impresiones, logs o envíos que contengan datos sensibles.
 - No edites `.gitlab-ci.yml` sin confirmación de jad21. Se permite compilar Go localmente cuando haga falta para ejecutar un comando solicitado; para builds de frontend, Docker u otros artefactos se requiere autorización explícita. Los builds de GitLab CI no requieren autorización.
 - Usa `artu --help` y Artu para iniciar e inspeccionar procesos de tipo `run`, `dev` o `watch`. Detecta si ya están ejecutándose, asigna nombres significativos a sus paneles y no envíes comandos a una sesión ocupada. Para reiniciar, identifica la sesión, el panel y el proceso exactos; no reinicies el servidor de Artu por un solo proceso.
 - Los procesos Mango se ejecutan en el servidor: consulta `.mango` y usa el MCP de Mango mediante la skill `mcp` cuando corresponda y esté autorizado. La ausencia de un daemon o socket local no demuestra que un proceso del servidor esté detenido.

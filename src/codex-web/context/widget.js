@@ -8,9 +8,10 @@ const contextWidget = (() => {
   container.className = 'context-indicator';
   container.setAttribute('aria-label', 'Contexto de la sesión');
   const label = document.createElement('span');
-  const progress = document.createElement('progress');
-  progress.max = 100;
-  progress.setAttribute('aria-label', 'Contexto disponible');
+  const progress = document.createElement('button');
+  progress.type = 'button';
+  progress.className = 'context-progress-toggle';
+  progress.setAttribute('aria-haspopup', 'dialog');
   container.append(label, progress);
   document.getElementById('selected-model-status').append(container);
 
@@ -35,6 +36,13 @@ const contextWidget = (() => {
   dialog.append(header, body);
   document.body.append(dialog);
   let statusButton = null;
+
+  // Ambas entradas abren el mismo estado real, aun sin límites de cuenta disponibles.
+  function openStatus() {
+    renderStatus();
+    if (!dialog.open) dialog.showModal();
+  }
+  progress.addEventListener('click', openStatus);
 
   // El modal conserva únicamente datos devueltos y una barra por ventana conocida.
   function renderStatus() {
@@ -105,7 +113,7 @@ const contextWidget = (() => {
       statusButton.className = 'account-status-toggle';
       statusButton.textContent = 'Estatus';
       statusButton.setAttribute('aria-haspopup', 'dialog');
-      statusButton.addEventListener('click', () => { renderStatus(); dialog.showModal(); });
+      statusButton.addEventListener('click', openStatus);
       settingsBody.prepend(statusButton);
     }
     if (dialog.open) renderStatus();
@@ -115,9 +123,10 @@ const contextWidget = (() => {
     const value = selected ? store.get(selected) : null;
     const presentation = contextDomain.contextIndicatorPresentation(value);
     label.textContent = presentation.description;
-    progress.hidden = !presentation.available;
-    if (presentation.available) progress.value = presentation.value;
-    progress.setAttribute('aria-label', presentation.ariaLabel);
+    // El anillo neutro no atribuye un porcentaje cuando el daemon aún no lo comunica.
+    progress.hidden = false;
+    progress.style.setProperty('--context-percent', `${presentation.available ? presentation.value : 0}%`);
+    progress.setAttribute('aria-label', `${presentation.ariaLabel}. Abrir estatus`);
     container.title = presentation.description;
     if (dialog.open) renderStatus();
   }

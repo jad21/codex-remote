@@ -39,6 +39,7 @@ const threadSubagentsWidget = (() => {
   let unreadChildren = () => [];
   let registry = null;
   let navigation = null;
+  let parentNameUpdate = null;
   const knownParents = new Set();
 
   const returnButton = document.createElement('button');
@@ -51,7 +52,15 @@ const threadSubagentsWidget = (() => {
     if (parentId && navigation.current().isChild) navigate(parentId);
   });
 
-  topbar.append(readOnlyStatus, trigger, returnButton);
+  const modelStatus = document.getElementById('selected-model-status');
+  const settingsButton = document.getElementById('settings-toggle');
+  const childFooter = document.createElement('footer');
+  childFooter.className = 'subagent-footer';
+  childFooter.hidden = true;
+  childFooter.append(returnButton);
+  chat.append(childFooter);
+  topbar.append(readOnlyStatus);
+  threadNavigationDomain.placeSessionControls({ topbar, childFooter, modelStatus, settings: settingsButton, trigger });
 
   function selected() {
     return navigation?.current() || {
@@ -60,10 +69,10 @@ const threadSubagentsWidget = (() => {
   }
   function parentId() { return selected().parentThreadId; }
   function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
-  function topbarMenu() {
+  function childFooterMenu() {
     return threadNavigationDomain.resolveSubagentPanelPlacement({
       mobile: isMobile(), isChild: selected().isChild,
-    }) === 'topbar';
+    }) === 'child-footer';
   }
   function snapshot() { return parentId() ? registry?.get(parentId()) : null; }
 
@@ -78,9 +87,10 @@ const threadSubagentsWidget = (() => {
   function render() {
     const selection = selected();
     const parent = selection.parentThreadId;
-    const state = snapshot();
-    const children = state?.children || [];
+    const registryState = snapshot();
+    const children = registryState?.children || [];
     const readonly = selection.readOnly;
+    threadNavigationDomain.placeSessionControls({ topbar, childFooter, modelStatus, settings: settingsButton, trigger, readOnly: readonly });
     chat.classList.toggle('subagent-readonly', readonly);
     chat.setAttribute('aria-readonly', String(readonly));
     readOnlyStatus.hidden = !readonly;
@@ -93,6 +103,7 @@ const threadSubagentsWidget = (() => {
       controlRegion.setAttribute('aria-hidden', String(readonly));
     }
     returnButton.hidden = !selection.isChild;
+    childFooter.hidden = !selection.isChild;
     if (!parent) {
       expanded = false;
       trigger.hidden = true;
@@ -100,12 +111,18 @@ const threadSubagentsWidget = (() => {
       return;
     }
     const unreadCount = parent ? unreadChildren(parent).length : 0;
-    const toggle = subagentDomain.subagentTogglePresentation(state, {
+    const toggle = subagentDomain.subagentTogglePresentation(registryState, {
       isChild: readonly, unreadCount,
     });
     trigger.hidden = selection.classificationPending || !toggle.visible;
-    returnButton.textContent = isMobile() ? '‹ Padre' : 'Volver a la sesión principal';
-    returnButton.setAttribute('aria-label', 'Volver a la sesión principal');
+    // El título procede del evento oficial o de la sesión real ya cargada.
+    const knownParent = parent && typeof cachedThread === 'function' ? cachedThread(parent, false)?.thread : null;
+    const listedParent = parent && typeof state !== 'undefined' ? state.threads.find(thread => thread.id === parent) : null;
+    const parentName = parentNameUpdate?.id === parent ? parentNameUpdate.name : threadTitleDomain.threadDisplayTitle(knownParent) || threadTitleDomain.threadDisplayTitle(listedParent);
+    const returnLabel = threadNavigationDomain.parentReturnPresentation(parentName);
+    returnButton.textContent = returnLabel.text;
+    returnButton.title = returnLabel.label;
+    returnButton.setAttribute('aria-label', returnLabel.label);
     if (!toggle.visible) {
       expanded = false;
       panel.remove();
@@ -128,21 +145,21 @@ const threadSubagentsWidget = (() => {
     panel.hidden = !expanded;
     content.replaceChildren();
 
-    if (expanded && topbarMenu()) topbar.append(panel);
-    else if (panel.parentElement === topbar) panel.remove();
+    if (expanded) (childFooterMenu() ? childFooter : modelStatus).append(panel);
+    else panel.remove();
 
-    if (!state || state.status === 'idle') {
+    if (!registryState || registryState.status === 'idle') {
       content.textContent = 'Pulsa para consultar los subagentes de esta sesión.';
       return;
     }
-    if (state.status === 'loading') {
-      content.textContent = `Cargando subagentes… página ${Math.max(1, state.pages + 1)}`;
+    if (registryState.status === 'loading') {
+      content.textContent = `Cargando subagentes… página ${Math.max(1, registryState.pages + 1)}`;
       return;
     }
-    if (state.status === 'unavailable') {
+    if (registryState.status === 'unavailable') {
       const message = document.createElement('p');
       message.textContent = 'Subagentes no disponibles';
-      if (state.error) message.title = state.error;
+      if (registryState.error) message.title = registryState.error;
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'subagents-retry';
@@ -255,12 +272,16 @@ const threadSubagentsWidget = (() => {
       void announceLoaded(registry.load(prefetchParent, { onPage: render }));
     }
     render();
-    if (!expanded || !topbarMenu()) panel.remove();
+    if (!expanded) panel.remove();
     document.dispatchEvent(new Event('subagents-changed'));
   }
 
   function handleNotification(method, params) {
     const parent = parentId();
+    if (method === 'thread/name/updated' && params?.threadId === parent && typeof params.name === 'string' && params.name.trim()) {
+      parentNameUpdate = { id: parent, name: params.name };
+      render();
+    }
     if (method === 'thread/started' && params?.thread?.parentThreadId === parent && registry) {
       void announceLoaded(registry.load(parent, { force: true, onPage: render }));
       return;
@@ -304,11 +325,7 @@ const threadSubagentsWidget = (() => {
     handleNotification,
     updateName,
     isReadOnly: () => selected().readOnly,
-    panelFor(threadId) {
-      if (!expanded || topbarMenu() || threadId !== parentId()) return null;
-      render();
-      return panel;
-    },
+    panelFor() { return null; },
     refresh() {
       const parent = parentId();
       if (!parent || !registry) return Promise.resolve(null);

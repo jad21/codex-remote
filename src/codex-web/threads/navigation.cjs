@@ -51,9 +51,27 @@ function createSubagentNavigation() {
   return { select, openChild, current: () => ({ ...selected }) };
 }
 
-// En móvil o dentro de un hijo, el menú permanece junto al encabezado; desktop padre conserva el sidebar.
-function resolveSubagentPanelPlacement({ mobile = false, isChild = false } = {}) {
-  return mobile || isChild ? 'topbar' : 'sidebar';
+// Cada vista abre la lista desde sus controles inferiores.
+function resolveSubagentPanelPlacement({ isChild = false } = {}) {
+  return isChild ? 'child-footer' : 'composer';
+}
+
+// Sitúa agentes junto a Skills; en hijos mantiene acceso fuera del escritor inerte.
+function placeSessionControls({ topbar, childFooter, modelStatus, settings, trigger, readOnly = false }) {
+  if (settings && settings.parentElement !== topbar) topbar.append(settings);
+  if (readOnly) {
+    if (trigger.parentElement !== childFooter) childFooter.append(trigger);
+    return;
+  }
+  if (trigger.parentElement !== modelStatus) modelStatus.insertBefore(trigger, modelStatus.querySelector('.skill-picker') || modelStatus.querySelector('.context-indicator'));
+}
+
+// Identifica el destino sin sustituir títulos ausentes por datos inventados.
+function parentReturnPresentation(name) {
+  const title = typeof name === 'string' ? name.trim() : '';
+  return title
+    ? { text: `‹ ${title}`, label: `Volver a la sesión principal: ${title}` }
+    : { text: '‹ Sesión principal', label: 'Volver a la sesión principal' };
 }
 
 // Usa las mismas claves thread:* que el composer upstream para texto pendiente.
@@ -86,12 +104,36 @@ function restoreDraftAttachments(drafts, key) {
   return Array.isArray(attachments) ? [...attachments] : [];
 }
 
+// Conserva enlaces antiguos y evita interpretar rutas ajenas como conversaciones.
+function threadIdFromLocation(pathname = '/', search = '') {
+  try {
+    const match = /^\/thread\/([^/]+)$/.exec(pathname);
+    if (match) {
+      const id = decodeURIComponent(match[1]);
+      return id && id.length <= 256 && id !== '.' && id !== '..' && !id.includes('/') ? id : null;
+    }
+    if (pathname !== '/') return null;
+    const id = new URLSearchParams(search).get('thread')?.trim();
+    return id || null;
+  } catch { return null; }
+}
+
+// La ruta no depende del título, que puede cambiar durante la sesión.
+function threadPath(threadId) {
+  return `/thread/${encodeURIComponent(String(threadId))}`;
+}
+
 const threadNavigationDomain = {
+  threadIdFromLocation,
+  threadPath,
   createSubagentNavigation,
+  placeSessionControls,
   resolveSubagentPanelPlacement,
+  parentReturnPresentation,
   saveDraftText,
   restoreDraftText,
   saveDraftAttachments,
   restoreDraftAttachments,
 };
 if (typeof module !== 'undefined') module.exports = threadNavigationDomain;
+if (typeof globalThis !== 'undefined') globalThis.CodexThreadNavigation = threadNavigationDomain;

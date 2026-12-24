@@ -23,7 +23,19 @@ function resolveSelectedThreadTitle(threadId, name, selectedThreadId) {
   return threadTitlePresentation(name).full;
 }
 
+// Presenta el título real del subagente solo en la interfaz, sin mutar su sesión remota.
+function threadDisplayTitle(thread) {
+  const title = typeof thread?.name === 'string' ? thread.name.trim() : '';
+  if (title) return title;
+  if (typeof thread?.parentThreadId === 'string' && thread.parentThreadId) {
+    const nickname = typeof thread?.agentNickname === 'string' ? thread.agentNickname.trim() : '';
+    return nickname || 'Subagente';
+  }
+  return null;
+}
+
 const threadTitleDomain = {
   normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle,
+  threadDisplayTitle,
 };
 if (typeof module !== 'undefined') module.exports = threadTitleDomain;

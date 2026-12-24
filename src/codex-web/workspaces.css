@@ -108,13 +108,16 @@
   cursor: pointer;
 }
 .subagents-readonly-label {
-  flex: 0 0 auto;
-  padding: 4px 8px;
-  border: 1px solid #e1a73b66;
-  border-radius: 999px;
-  color: #e1a73b;
-  font-size: .7rem;
+  /* El estado sigue disponible para lectores de pantalla sin truncar el título. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
+  border: 0;
 }
 .subagents-toggle:hover, .subagents-toggle:focus-visible,
 .subagents-return:hover, .subagents-return:focus-visible,
@@ -175,6 +178,11 @@
 .chat.subagent-readonly .messages .message-fork { display: none !important; }
 .chat.subagent-readonly #messages { cursor: default; }
 .chat.subagent-readonly #composer { pointer-events: none; }
+/* El hijo conserva navegación al pie sin habilitar el escritor del padre. */
+.subagent-footer { grid-row: 6; position: relative; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.subagent-footer[hidden] { display: none; }
+.subagent-footer > .subagents-return { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.subagent-footer > .subagents-panel { position: absolute; z-index: 35; bottom: calc(100% + 6px); right: 6px; width: min(390px, calc(100vw - 16px)); margin: 0; }
 .topbar .subagents-panel {
   position: absolute;
   z-index: 35;
@@ -189,7 +197,6 @@
   .topbar { flex-wrap: wrap; }
   .topbar .subagents-panel { width: calc(100vw - 12px); right: 6px; }
   .subagents-toggle, .subagents-return { min-height: 44px; padding-inline: 7px; font-size: .68rem; }
-  .subagents-readonly-label { padding-inline: 6px; font-size: .65rem; }
   .subagents-row { grid-template-columns: minmax(0, 1fr) auto; }
   .subagents-unread { grid-column: 2; }
 }
@@ -205,6 +212,25 @@
 }
 .thread-row[hidden] { display: none; }
 
+/* El autor es implícito en respuestas y la hora queda al pie del contenido. */
+.message.agent > .message-header > .role { display: none; }
+.message > .message-timestamp:not([hidden]) { display: block; margin-top: 7px; }
+.message-duration { display: inline-block; margin-top: 7px; color: var(--muted); font-size: .72rem; }
+.message.agent > .message-toolbar .message-fork { font-size: .72rem; }
+/* El icono conserva su nombre accesible; la etiqueta aparece con hover o foco. */
+.message-fork > span { display: inline-block; max-width: 0; overflow: hidden; opacity: 0; white-space: nowrap; transition: max-width 120ms ease, opacity 120ms ease; }
+.message-fork:hover > span, .message-fork:focus-visible > span { max-width: 8rem; opacity: 1; }
+.message.agent > .message-toolbar:not([hidden]) { display: inline-flex; vertical-align: middle; }
+.message.agent > .message-toolbar + .message-duration { margin-top: 7px; margin-left: 8px; vertical-align: middle; }
+.message.agent > .message-toolbar + .message-timestamp:not([hidden]) { display: inline-block; margin: 7px 0 0 8px; vertical-align: middle; }
+.message.agent > .message-duration + .message-timestamp:not([hidden]) { display: inline-block; margin: 7px 0 0; vertical-align: middle; }
+.message-duration + .message-timestamp::before { content: ' · '; white-space: pre; }
+/* El mensaje propio conserva su contenido y adjuntos, con antigüedad discreta en línea. */
+.message.user > .message-header { display: none; }
+.message.user > .body { display: inline; }
+.message.user > .message-timestamp:not([hidden]) { display: inline; margin: 0; }
+.message.user > .message-timestamp::before { content: ' · '; white-space: pre; }
+
 /* Distingue la ventana de contexto de los límites globales de la cuenta. */
 .context-indicator {
   display: flex;
@@ -213,9 +239,13 @@
   gap: 0.5rem;
   font-size: 0.75rem;
   color: var(--muted, #a5a8ae);
-  margin-bottom: 0.4rem;
+  margin-block: 0;
 }
-.context-indicator progress { width: 5rem; height: 0.4rem; }
+/* Área táctil amplia con un anillo pequeño, sin agregar otra fila al escritor. */
+.context-progress-toggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.context-progress-toggle::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#74b8ff var(--context-percent), #777 var(--context-percent)); mask: radial-gradient(farthest-side, transparent 60%, #000 64%); }
+.context-progress-toggle:focus-visible { outline: 2px solid #74b8ff; outline-offset: -2px; border-radius: 50%; }
+.context-progress-toggle[hidden] { display: none; }
 .account-status-toggle { margin-bottom: 1rem; }
 .status-body h3 { margin: 1rem 0 0.5rem; }
 .status-body progress { display: block; width: 100%; height: 0.7rem; }
@@ -225,9 +255,12 @@
 .status-body dt { font-weight: 600; }
 .status-body dd { margin: 0 0 0.65rem; }
 
-/* El selector se mantiene junto a las herramientas del borrador. */
-.skill-picker { position: relative; }
-.skills-toggle { min-height: 38px; width: 100%; }
+/* Skills comparte la fila del contexto y conserva una superficie táctil amplia. */
+.skill-picker { position: relative; flex: 0 0 auto; }
+.skills-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; }
+.skills-toggle:focus-visible { outline: 2px solid var(--focus, #55aaff); outline-offset: -2px; border-radius: 50%; }
+.skills-toggle > span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.skills-toggle svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .skills-panel {
   position: absolute;
   z-index: 20;
@@ -249,8 +282,8 @@
 /* Los avisos terminados usan ámbar; las preguntas tienen un tono azul distinto. */
 .agent-toast-region {
   position: fixed;
-  z-index: 1000;
-  inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  z-index: 25;
+  inset: calc(66px + env(safe-area-inset-top)) 12px auto auto;
   display: grid;
   gap: 8px;
   width: min(380px, calc(100vw - 24px));
@@ -281,14 +314,13 @@
 .thread-unread-badge { margin-left: .4rem; color: #d99a16; font-size: .7rem; }
 .thread-unread-badge[hidden] { display: none; }
 
-/* En móvil, el porcentaje queda representado por una barra junto al modelo; el detalle permanece accesible y en Estatus. */
+/* En móvil, el detalle permanece accesible y disponible en Estatus. */
 @media (max-width: 760px) {
   .model-status { min-width: 0; flex-wrap: nowrap; gap: 5px; }
   #selected-model { max-width: min(34vw, 9rem); overflow: hidden; text-overflow: ellipsis; }
   #selected-reasoning { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; }
   .context-indicator { flex: 0 0 auto; flex-wrap: nowrap; margin: 0 0 0 auto; gap: 0; }
   .context-indicator > span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  .context-indicator progress { width: 2.8rem; height: .42rem; }
 }
 
 /* La agrupación vive en el menú lateral; el punto comparte la línea del modelo. */
@@ -304,10 +336,17 @@
 .thread-view-controls { position: relative; }
 .thread-view-controls > .thread-view-toggle { justify-self: start; min-height: 40px; margin: 0; }
 .thread-view-menu { top: calc(100% - 4px); right: 0; }
+/* Las vistas son un selector fijo y visible al comienzo del menú de chats. */
+.thread-view-controls { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.thread-view-controls > .thread-view-option { flex: 1 1 0; min-width: 0; min-height: 44px; text-align: center; }
+.thread-view-controls > .thread-view-option[aria-pressed="true"] { background: var(--thread-active, var(--hover-bg, #ffffff12)); font-weight: 600; }
+.thread-view-controls > .thread-view-option:focus-visible { outline: 2px solid var(--focus, #55aaff); outline-offset: -2px; }
 .session-status-indicator { flex: 0 0 auto; margin-left: 4px; font-size: .65rem; }
 .session-status-indicator.status-idle,
 .session-status-indicator.status-not-loaded,
 .session-status-indicator.status-unknown { color: var(--muted, #a5a8ae); }
+/* El estado sigue disponible para tecnología asistiva sin duplicar el punto visual. */
+.model-status .session-status-indicator { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* El nombre completo está disponible al abrir el control sin forzar un encabezado ancho. */
 .thread-title-control {
@@ -330,8 +369,13 @@
 .thread-title-control.thread-title-expanded { white-space: normal; overflow-wrap: anywhere; }
 
 /* El control centrado conserva el borrador y solo pliega por acción explícita. */
-.composer { grid-template-areas: "models models" "attachments attachments" "prompt tools"; }
+/* Acerca la fila de modelo al borde y al escritor sin reducir sus áreas táctiles. */
+.composer { grid-template-areas: "models models" "attachments attachments" "prompt tools"; padding-top: 0; row-gap: 0; }
 .model-status { min-height: 44px; }
+.model-status > .composer-inline-selector { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 44px; min-height: 44px; }
+.composer-inline-selector > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-inline-selector select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.composer-inline-selector:focus-within { outline: 2px solid var(--focus, #55aaff); outline-offset: 2px; }
 .composer-fold-slot { flex: 1 1 44px; min-width: 44px; display: grid; place-items: center; }
 .composer-fold-toggle {
   width: 44px;
@@ -365,8 +409,9 @@
 #send.is-stop-action .send-icon { display: none; }
 #send.is-stop-action .stop-icon { display: block; }
 #send:focus-visible { outline: 2px solid var(--focus, #55aaff); outline-offset: 2px; }
-.subagents-parent-unread { margin-left: 7px; color: #d99a16; font-size: .72rem; }
+.subagents-parent-unread { position: absolute; top: 1px; right: 3px; color: #d99a16; font-size: .72rem; }
 .subagents-toggle {
+  position: relative;
   width: 44px;
   min-width: 44px;
   min-height: 44px;
@@ -375,7 +420,89 @@
   padding: 0;
 }
 .subagents-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.subagents-toggle[hidden], .subagents-return[hidden], .subagents-readonly-label[hidden] { display: none !important; }
+/* El agente y el adjunto comparten fila; los demás controles conservan su ancho. */
+.composer-tools { grid-template-columns: repeat(2, minmax(44px, 1fr)); }
+/* El menú emerge sobre el escritor sin desplazar su contenido ni quedar cortado. */
+.composer-tools { position: relative; }
+.model-status { position: relative; }
+.model-status { column-gap: 2px; }
+.model-status > .context-indicator { margin-left: 0; }
+.model-status > .subagents-toggle { border: 0; background: transparent; }
+.model-status > .subagents-panel { position: absolute; z-index: 35; bottom: calc(100% + 6px); right: 0; width: min(390px, calc(100vw - 16px)); margin: 0; white-space: normal; }
+.composer-tools > :is(.skill-picker, .submission-control, .file-picker) { grid-column: 1 / -1; }
+.composer-tools > .subagents-toggle { width: 100%; }
+.composer-tools:has(> .subagents-toggle:not([hidden])) > .file-picker { grid-column: auto; }
+.topbar > .composer-settings { flex: none; min-width: 44px; min-height: 44px; }
+.sound-preview-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sound-preview-controls button { min-height: 44px; }
+.sound-preview-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; flex: 1 1 230px; }
+.sound-preview-item button { grid-column: 1 / -1; }
+.sound-preview-item input[type="range"] { width: 100%; min-height: 44px; }
+.sound-preview-item output { min-width: 3em; text-align: end; font-variant-numeric: tabular-nums; }
 .agent-toast { touch-action: pan-y; }
+/* El acceso a chats ocupa solo el icono; el punto resume estado con texto accesible. */
+.menu-button { position: relative; gap: 6px; }
+.chat-menu-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chat-menu-status { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border: 2px solid var(--page-bg); border-radius: 50%; background: var(--muted); }
+.chat-menu-status[hidden] { display: none !important; }
+.menu-button.chat-menu-blocked .chat-menu-status { background: var(--notice-border); }
+.menu-button.chat-menu-running .chat-menu-status { background: var(--success); }
+.menu-button.chat-menu-ready .chat-menu-status { background: var(--focus); }
+.menu-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* La selección de temas crece desde el catálogo sin desbordar móvil ni escritorio. */
+.theme-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); }
+.theme-option { min-width: 0; min-height: 62px; }
+.theme-option strong, .theme-option small { overflow-wrap: anywhere; }
+/* Acciones de colaboración visibles como una línea: identidad y acción, sin prompt ni caja. */
+.activity.collab-activity { margin: 2px 0 4px; border: 0; border-radius: 0; background: transparent; color: var(--muted-strong); }
+.activity.collab-activity > summary { padding: 2px 0; cursor: default; list-style: none; font-size: .76rem; }
+.activity.collab-activity > summary::-webkit-details-marker { display: none; }
+.activity.collab-activity > summary::marker { content: ""; }
+.activity.collab-activity .activity-title { overflow-wrap: anywhere; }
+.activity.collab-activity > pre { display: none; }
+.collab-activity-targets { font-size: .76rem; }
+.collab-agent-link { min-height: 28px; padding: 0 2px; border: 0; background: transparent; color: var(--link); text-decoration: underline; text-underline-offset: .12em; font-size: inherit; }
+.collab-agent-link:hover { color: var(--link-hover); background: transparent; }
+.collab-agent-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* La actividad de herramientas prioriza una línea legible y reserva el detalle al despliegue. */
+.activity.compact-tool { margin: 5px 0 10px; border: 0; border-radius: 0; background: transparent; }
+.activity.compact-tool > summary { display: block; padding: 2px 0; list-style: none; font-size: .82rem; }
+.activity.compact-tool > summary::-webkit-details-marker { display: none; }
+.activity.compact-tool .activity-title { font-family: monospace; overflow-wrap: anywhere; }
+.activity.compact-tool[data-status]:not([data-status=""]) .activity-title { display: -webkit-inline-box; max-width: calc(100% - 1rem); overflow: hidden; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; vertical-align: top; }
+.tool-state { display: inline-block; width: .5rem; height: .5rem; margin-right: .45rem; border-radius: 50%; background: var(--muted); vertical-align: middle; }
+.compact-tool[data-status="running"] .tool-state { background: var(--focus); }
+.compact-tool[data-status="success"] .tool-state { background: var(--success); }
+.compact-tool[data-status="failed"] .tool-state { background: #ef5350; }
+.tool-preview, .tool-diff-preview { display: block; margin: 3px 0 0 1rem; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; }
+/* Limita las líneas visuales, también cuando una línea larga se parte en móvil. */
+.tool-preview { display: -webkit-box; max-width: calc(100% - 1rem); overflow-x: auto; overflow-y: hidden; white-space: pre; overflow-wrap: normal; overscroll-behavior-x: contain; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tool-details-label { display: block; margin-left: 1rem; color: var(--muted); }
+.compact-tool[open] .tool-details-label { font-size: 0; }
+.compact-tool[open] .tool-details-label::after { content: 'Hide details'; font-size: .82rem; }
+.compact-tool[open] .tool-preview, .compact-tool[open] .tool-diff-preview { display: none; }
+.activity.compact-tool > pre { margin-left: 1rem; padding: 4px 0; border: 0; white-space: pre-wrap; }
+.activity.compact-tool:not(.compact-diff) > pre { max-width: calc(100% - 1rem); overflow-x: auto; white-space: pre; overflow-wrap: normal; overscroll-behavior-x: contain; }
+.tool-diff-preview, .activity.compact-diff > pre { max-width: calc(100% - 1rem); overflow-x: auto; overscroll-behavior-x: contain; }
+/* Todos los scrolls heredan el contraste y los colores del tema activo. */
+* { scrollbar-width: thin; scrollbar-color: var(--muted) var(--control-bg); }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 6px; }
+*::-webkit-scrollbar-track { background: var(--control-bg); }
+.diff-file, .diff-added, .diff-removed, .diff-context { display: block; min-width: 100%; width: max-content; white-space: pre; overflow-wrap: normal; }
+.diff-file { color: var(--text); margin-top: .3rem; }
+.diff-added { color: var(--text); background: color-mix(in srgb, #37a35a 32%, transparent); }
+.diff-removed { color: var(--text); background: color-mix(in srgb, #d34545 32%, transparent); }
+/* El acceso a chats ocupa solo el icono; el punto resume estado con texto accesible. */
+.menu-button { position: relative; gap: 6px; }
+.chat-menu-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chat-menu-status { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border: 2px solid var(--page-bg); border-radius: 50%; background: var(--muted); }
+.chat-menu-status[hidden] { display: none !important; }
+.menu-button.chat-menu-blocked .chat-menu-status { background: var(--notice-border); }
+.menu-button.chat-menu-running .chat-menu-status { background: var(--success); }
+.menu-button.chat-menu-ready .chat-menu-status { background: var(--focus); }
+.menu-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* La cola y las preguntas estructuradas exponen estado y opciones sin competir con el borrador. */
 /* Envío y modo comparten una única superficie, sin fusionar controles accesibles. */
@@ -400,6 +527,11 @@
   outline: 2px solid var(--focus, #55aaff);
   outline-offset: 2px;
 }
+/* Android media insertion can expose image files to editable controls when enabled by the browser. */
+#prompt { -webkit-user-modify: read-write; }
+.async-question-prompt { margin: 6px 0 10px; }
+.async-question-additional { width: 100%; min-height: 58px; resize: vertical; }
+.async-question-prepare { min-height: 44px; margin-top: 8px; }
 .message-queue { max-height: 150px; overflow: auto; padding: 6px 12px; }
 .message-queue-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .message-queue-status, .message-queue-heading { margin: 0; font-size: .78rem; color: var(--muted, #a5a8ae); }

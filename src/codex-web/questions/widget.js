@@ -114,4 +114,97 @@
     function questionId(question) { return typeof question?.id === 'string' ? question.id : ''; }
     return { render };
   };
+
+  // Las preguntas que llegan dentro de agentMessage se preparan como borrador textual,
+  // nunca como respuesta nativa directa al daemon ni como envío automático.
+  globalThis.createAsyncQuestionsWidget = ({ onPrepare }) => {
+    const rendered = new WeakMap();
+    function render(root, rawQuestion, key, { ready = false, readOnly = false, context = null } = {}) {
+      const question = domain.normalizeAsyncQuestion(rawQuestion);
+      const source = JSON.stringify(rawQuestion);
+      const existing = rendered.get(root);
+      if (existing?.key === key && existing.source === source) {
+        existing.prepare.disabled = existing.isPrepared() || !ready || readOnly || !existing.valid();
+        return;
+      }
+      root.replaceChildren();
+      const fieldset = document.createElement('fieldset');
+      fieldset.className = 'structured-question async-question';
+      fieldset.disabled = !ready || readOnly;
+      const legend = document.createElement('legend');
+      legend.textContent = question.title || question.prompt || 'Pregunta del agente';
+      fieldset.append(legend);
+      if (question.prompt && question.title && question.prompt !== question.title) {
+        const prompt = document.createElement('p');
+        prompt.className = 'async-question-prompt';
+        prompt.textContent = question.prompt;
+        fieldset.append(prompt);
+      }
+
+      let selected = '';
+      const name = `async-question-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+      const additional = document.createElement('textarea');
+      additional.className = 'async-question-additional';
+      additional.rows = 2;
+      additional.placeholder = question.options.length ? 'Otra respuesta o contexto adicional (opcional)…' : 'Escribe tu respuesta…';
+      additional.setAttribute('aria-label', question.options.length ? 'Otra respuesta o contexto adicional' : 'Respuesta');
+      const prepare = document.createElement('button');
+      prepare.type = 'button';
+      prepare.className = 'async-question-prepare';
+      prepare.textContent = 'Preparar respuesta';
+      prepare.disabled = true;
+      let prepared = false;
+      let valid = () => false;
+      const update = () => {
+        valid = () => question.options.length
+          ? (selected === '__other__' ? Boolean(additional.value.trim()) : Boolean(selected || additional.value.trim()))
+          : Boolean(additional.value.trim());
+        prepare.disabled = prepared || !ready || readOnly || !valid();
+      };
+      if (question.options.length) {
+        for (const option of question.options) {
+          const label = document.createElement('label');
+          label.className = 'structured-question-option';
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = name;
+          radio.value = option.label;
+          radio.addEventListener('change', () => { selected = radio.value; update(); });
+          label.append(radio, document.createTextNode(option.label));
+          if (option.description) {
+            const description = document.createElement('small');
+            description.textContent = option.description;
+            label.append(description);
+          }
+          fieldset.append(label);
+        }
+        if (question.allowOther) {
+          const label = document.createElement('label');
+          label.className = 'structured-question-option';
+          const radio = document.createElement('input');
+          radio.type = 'radio'; radio.name = name; radio.value = '__other__';
+          radio.addEventListener('change', () => { selected = radio.value; update(); additional.focus(); });
+          label.append(radio, document.createTextNode('Otra respuesta'));
+          fieldset.append(label);
+        }
+      }
+      additional.addEventListener('input', update);
+      prepare.addEventListener('click', () => {
+        if (prepare.disabled) return;
+        try {
+          const draft = domain.buildAsyncQuestionDraft(question, { choice: selected, additionalText: additional.value });
+          if (onPrepare({ key, draft, question, context }) !== false) {
+            prepared = true;
+            prepare.textContent = 'Respuesta preparada';
+            update();
+          }
+        } catch (_) { /* Datos cambiantes no deben convertir una selección inválida en una respuesta. */ }
+      });
+      fieldset.append(additional, prepare);
+      root.append(fieldset);
+      rendered.set(root, { key, source, prepare, valid: () => valid(), isPrepared: () => prepared });
+      update();
+    }
+    return { render };
+  };
 })();

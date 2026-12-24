@@ -13,10 +13,28 @@ const agentStatusToasts = (() => {
   document.body.append(region);
   const timers = new Map();
 
+  // Ancla el aviso bajo el encabezado visible y acompaña cambios de tamaño o vista.
+  const chat = document.getElementById('chat');
+  const headers = [document.querySelector('#chat > .topbar'), document.querySelector('#chat .search-topbar')].filter(Boolean);
+  function positionRegion() {
+    const header = headers.find((element) => element.getClientRects().length > 0);
+    if (header) region.style.top = `${Math.max(0, header.getBoundingClientRect().bottom) + 8}px`;
+  }
+  window.addEventListener('resize', positionRegion);
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(positionRegion);
+    headers.forEach((header) => observer.observe(header));
+  }
+  if (chat && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(positionRegion).observe(chat, { attributes: true, attributeFilter: ['class'] });
+  }
+  positionRegion();
+
   function renderUnread() {
     document.dispatchEvent(new Event('agent-unread-changed'));
   }
   function show(notices) {
+    positionRegion();
     for (const notice of notices) {
       const previous = [...region.children].find((node) => node.dataset.threadId === notice.threadId);
       previous?.remove();

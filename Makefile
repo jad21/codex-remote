@@ -19,7 +19,7 @@ daemon-bridge:
 # Inicia la interfaz principal sin ocupar el puerto usado por Redex.
 codex-web:
 	@mkdir -p -m 700 $(CURDIR)/.codex-web-data/uploads
-	HOST=0.0.0.0 PORT=4176 CODEX_APP_SERVER_URL= CODEX_APP_SERVER_TOKEN= CODEX_APP_SERVER_SOCKET=$(HOME)/.codex/app-server-control/app-server-control.sock CODEX_DEFAULT_CWD=$(CURDIR) CODEX_WORKSPACE_ROOT=/home/jad21/codes CODEX_UPLOAD_DIR=$(CURDIR)/.codex-web-data/uploads CODEX_UPLOAD_HOST_DIR=$(CURDIR)/.codex-web-data/uploads uv run --no-project --no-build --with 'aiohttp==3.14.3' --with 'tzdata==2026.3' python src/codex-web/app.py
+	HOST=0.0.0.0 PORT=4176 CODEX_APP_SERVER_URL= CODEX_APP_SERVER_TOKEN= CODEX_APP_SERVER_SOCKET=$(HOME)/.codex/app-server-control/app-server-control.sock CODEX_DEFAULT_CWD=$(CURDIR) CODEX_WORKSPACE_ROOT=/home/jad21/codes CODEX_UPLOAD_DIR=$(CURDIR)/.codex-web-data/uploads CODEX_UPLOAD_HOST_DIR=$(CURDIR)/.codex-web-data/uploads go run -mod=mod .
 
 # Conserva la terminal de Unkernel y sus herramientas del anfitrión.
 unkernel:

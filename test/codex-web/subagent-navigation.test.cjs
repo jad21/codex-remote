@@ -2,12 +2,32 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   createSubagentNavigation,
+  placeSessionControls,
   resolveSubagentPanelPlacement,
   saveDraftText,
   restoreDraftText,
   saveDraftAttachments,
   restoreDraftAttachments,
 } = require('../../src/codex-web/threads/navigation.cjs');
+
+test('session controls place agents beside skills and retain read-only navigation', () => {
+  // Objetivo: conservar acceso al agente junto a Skills y en hijos de solo lectura.
+  // Flujo: padre → fila superior; hijo → acceso fuera del escritor inerte.
+  const topbar = { children: [], append(node) { this.children.push(node); node.parentElement = this; } };
+  const childFooter = { append(node) { node.parentElement = this; } };
+  const modelStatus = { querySelector: () => skill, insertBefore(node) { node.parentElement = this; } };
+  const skill = {};
+  const settings = {};
+  const trigger = {};
+  placeSessionControls({ topbar, childFooter, modelStatus, settings, trigger, readOnly: false });
+  assert.equal(settings.parentElement, topbar);
+  assert.equal(trigger.parentElement, modelStatus);
+  placeSessionControls({ topbar, childFooter, modelStatus, settings, trigger, readOnly: true });
+  assert.equal(trigger.parentElement, childFooter);
+  trigger.previousElementSibling = null;
+  placeSessionControls({ topbar, childFooter, modelStatus, settings, trigger, readOnly: false });
+  assert.equal(trigger.parentElement, modelStatus);
+});
 
 test('parent selection stays writable while only a confirmed child becomes read-only', () => {
   // Objetivo: el modo de solo lectura depende de filiación explícita del protocolo.
@@ -100,18 +120,17 @@ test('draft attachments stay scoped to the parent and are restored once', () => 
   assert.equal(drafts.has('thread:parent'), false);
 });
 
-test('mobile and selected-child navigation place a reachable sibling list in the topbar', () => {
-  // Objetivo: abrir la lista sin descubrir el sidebar en móvil y cambiar hermanos desde un hijo.
+test('parent and child open agent lists above their respective footer controls', () => {
+  // Objetivo: mostrar el menú junto al escritor sin perder navegación en hijos de solo lectura.
   // ```mermaid
   // flowchart LR
-  //   M[móvil] --> T[lista en encabezado]
-  //   C[hijo seleccionado] --> T
-  //   D[desktop padre] --> S[lista bajo fila sidebar]
+  //   P[padre] --> W[lista sobre el escritor]
+  //   C[hijo seleccionado] --> F[lista sobre pie de navegación]
   // ```
-  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: false }), 'topbar');
-  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: true }), 'topbar');
-  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: true }), 'topbar');
-  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: false }), 'sidebar');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: false }), 'composer');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: true }), 'child-footer');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: true }), 'child-footer');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: false }), 'composer');
 });
 
 test('parent composer text and attachments restore independently after visiting a child', () => {
@@ -131,4 +150,12 @@ test('parent composer text and attachments restore independently after visiting 
   assert.deepEqual(restoreDraftAttachments(attachmentDrafts, 'thread:child'), []);
   assert.equal(restoreDraftText(textDrafts, 'thread:parent'), 'borrador del padre');
   assert.deepEqual(restoreDraftAttachments(attachmentDrafts, 'thread:parent'), attachments);
+});
+
+test('el regreso muestra el título real del padre y conserva un respaldo claro', () => {
+  // Objetivo: aprovechar el pie sin inventar nombres cuando falta el título.
+  // Flujo: nombre válido → regreso con título; sin nombre → sesión principal.
+  const { parentReturnPresentation } = require('../../src/codex-web/threads/navigation.cjs');
+  assert.deepEqual(parentReturnPresentation('  Proyecto Alfa  '), { text: '‹ Proyecto Alfa', label: 'Volver a la sesión principal: Proyecto Alfa' });
+  assert.deepEqual(parentReturnPresentation(null), { text: '‹ Sesión principal', label: 'Volver a la sesión principal' });
 });

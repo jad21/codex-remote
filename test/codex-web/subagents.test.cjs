@@ -125,21 +125,21 @@ test('names and roles fall back without inventing agent metadata', () => {
   assert.deepEqual(formatSubagentLabel({ id: 'child' }), { name: 'Subagente', role: '' });
 });
 
-test('only a completed empty query hides the subagent icon', () => {
-  // Objetivo: diferenciar cero confirmado de carga pendiente o error recuperable.
+test('the subagent icon appears only when an agent is confirmed', () => {
+  // Objetivo: ocultar el acceso sin evidencia de agentes y conservarlo para hijos conocidos.
   // ```mermaid
   // flowchart LR
-  //   Q[estado de consulta] -->|ready + 0| H[ocultar control]
-  //   Q -->|idle/loading/error| V[control visible con estado claro]
+  //   Q[consulta] -->|ningún hijo confirmado| H[ocultar]
+  //   Q -->|hijo confirmado| V[mostrar]
   // ```
   assert.equal(subagentTogglePresentation({status:'ready',children:[]}).visible, false);
-  for (const status of ['idle', 'loading', 'unavailable']) {
+  for (const status of ['idle', 'loading', 'unavailable', 'ready']) {
     const result = subagentTogglePresentation({status,children:[]});
-    assert.equal(result.visible, true);
-    assert.ok(result.ariaLabel.length > 0);
+    assert.equal(result.visible, false);
+    assert.equal(subagentTogglePresentation({status,children:[{id:'a'}]}).visible, true);
   }
-  assert.match(subagentTogglePresentation({status:'loading',children:[]}).ariaLabel, /cargando/i);
-  assert.match(subagentTogglePresentation({status:'unavailable',children:[]}).ariaLabel, /reintentar/i);
+  assert.equal(subagentTogglePresentation({status:'loading',children:[]}, {isChild:true}).visible, true);
+  assert.match(subagentTogglePresentation({status:'unavailable',children:[{id:'a'}]}).ariaLabel, /reintentar/i);
 });
 
 test('a known child uses icon-only accessible control and preserves unread count', () => {

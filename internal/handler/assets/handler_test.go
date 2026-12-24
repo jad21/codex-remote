@@ -1,0 +1,168 @@
+package assets
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jad21/remoto/internal/config"
+)
+
+// Objetivo: conservar el index local adaptado y los nombres públicos de los recursos.
+// Flujo: GET index/app.js → se sirven las versiones propias y no los originales upstream.
+func TestServesAdaptedIndexAndApplication(t *testing.T) {
+	settings := fixture(t)
+	if err := os.MkdirAll(filepath.Join(settings.CustomAssetDir, "generated"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(settings.CustomAssetDir, "generated", "index.html"), []byte("adapted-index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(settings.CustomAssetDir, "generated", "app.js"), []byte("adapted-script"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := fixtureHandler(settings)
+	for path, want := range map[string]string{"/": "adapted-index", "/codex-web/app.js": "adapted-script"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != want {
+			t.Fatalf("%s status=%d body=%q", path, response.Code, response.Body.String())
+		}
+	}
+}
+
+// Objetivo: abrir conversaciones por rutas legibles sin exponer otras rutas de la aplicación.
+// Flujo: ruta de chat válida → index; segmentos extra o ausentes → no encontrado.
+func TestChatPathsServeIndex(t *testing.T) {
+	handler := fixtureHandler(fixture(t))
+	mux := http.NewServeMux()
+	Register(mux, handler)
+	for _, item := range []struct {
+		path string
+		want int
+	}{
+		{"/thread/abc-123", http.StatusOK}, {"/thread/", http.StatusNotFound},
+		{"/thread/a/b", http.StatusNotFound},
+	} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, item.path, nil))
+		if response.Code != item.want {
+			t.Errorf("%s: got %d, want %d", item.path, response.Code, item.want)
+		}
+	}
+}
+
+// Objetivo: conservar las rutas de módulos locales y el MIME de la vista previa de imágenes.
+// Flujo: GET ruta pública .js → archivo .cjs local → JavaScript servido con el MIME correcto.
+func TestServesCustomModulesAndImagePreview(t *testing.T) {
+	settings := fixture(t)
+	for path, content := range map[string]string{
+		"images/preview.cjs":   "preview-module",
+		"threads/title.cjs":    "title-module",
+		"threads/activity.cjs": "activity-module",
+	} {
+		name := filepath.Join(settings.CustomAssetDir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := fixtureHandler(settings)
+	for path, want := range map[string]string{
+		"/codex-web/images/preview.js":   "preview-module",
+		"/codex-web/threads/title.js":    "title-module",
+		"/codex-web/threads/activity.js": "activity-module",
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != want || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/javascript") {
+			t.Fatalf("%s status=%d type=%q body=%q", path, response.Code, response.Header().Get("Content-Type"), response.Body.String())
+		}
+	}
+}
+
+// Objetivo: publicar únicamente recursos dentro de sus raíces configuradas.
+// Flujo: traversal, método no permitido o ruta oculta → no se lee archivo local.
+func TestRejectsTraversalUnknownAndUnsupportedMethod(t *testing.T) {
+	settings := fixture(t)
+	secret := filepath.Join(filepath.Dir(settings.CustomAssetDir), "secret.txt")
+	if err := os.WriteFile(secret, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := fixtureHandler(settings)
+	for _, request := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/codex-web/../secret.txt", nil),
+		httptest.NewRequest(http.MethodPost, "/codex-web/threads/title.js", nil),
+		httptest.NewRequest(http.MethodGet, "/codex-web/private.txt", nil),
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusNotFound && response.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s status=%d body=%q", request.URL.Path, response.Code, response.Body.String())
+		}
+		if strings.Contains(response.Body.String(), "secret") {
+			t.Fatal("se filtró un archivo fuera de la raíz local")
+		}
+	}
+}
+
+// Objetivo: mantener las rutas PWA y las reglas de caché de upstream.
+// Flujo: Register → GET estático mutable/inmutable y service worker → tipos y cabeceras públicas.
+func TestRegisterPreservesPWAAndStaticCacheContract(t *testing.T) {
+	settings := fixture(t)
+	for name, content := range map[string]string{
+		"manifest.webmanifest":              `{"name":"Codex"}`,
+		"service-worker.js":                 "self.skipWaiting()",
+		"vendor/module-1234567890abcdef.js": "immutable-module",
+		"vendor/module.js":                  "mutable-module",
+	} {
+		path := filepath.Join(settings.StaticDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := fixtureHandler(settings)
+	mux := http.NewServeMux()
+	Register(mux, handler)
+	for path, want := range map[string]struct {
+		cache, contentType, workerAllowed string
+	}{
+		"/manifest.webmanifest":                     {"no-store", "application/manifest+json", ""},
+		"/service-worker.js":                        {"no-store", "text/javascript", "/"},
+		"/static/vendor/module-1234567890abcdef.js": {"public, max-age=31536000, immutable", "text/javascript", ""},
+		"/static/vendor/module.js":                  {"no-cache", "text/javascript", ""},
+	} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != want.cache || !strings.HasPrefix(response.Header().Get("Content-Type"), want.contentType) || response.Header().Get("Service-Worker-Allowed") != want.workerAllowed {
+			t.Fatalf("%s status=%d headers=%v", path, response.Code, response.Header())
+		}
+	}
+}
+
+func fixture(t *testing.T) config.Settings {
+	t.Helper()
+	root := t.TempDir()
+	static := filepath.Join(root, "static")
+	custom := filepath.Join(root, "custom")
+	if err := os.MkdirAll(static, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(custom, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return config.Settings{StaticDir: static, CustomAssetDir: custom}
+}
+
+func fixtureHandler(settings config.Settings) *Handler {
+	return &Handler{staticRoot: settings.StaticDir, customRoot: settings.CustomAssetDir,
+		index: "adapted-index", application: "adapted-script"}
+}

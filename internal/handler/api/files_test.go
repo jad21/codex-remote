@@ -1,0 +1,268 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/remoto/internal/models"
+)
+
+type fileConnector struct{ client models.AppServerClient }
+
+func (c fileConnector) Open(context.Context, models.AppServerEndpoint, string, string) (models.AppServerClient, string, error) {
+	return c.client, "test", nil
+}
+
+type fileClient struct {
+	method string
+	params map[string]any
+	result json.RawMessage
+}
+
+func (c *fileClient) Call(_ context.Context, method string, raw json.RawMessage) (json.RawMessage, error) {
+	c.method = method
+	_ = json.Unmarshal(raw, &c.params)
+	return c.result, nil
+}
+func (*fileClient) Close() error { return nil }
+
+func filesHandler(t *testing.T, settings config.Settings, connector models.AppServerConnector) http.Handler {
+	t.Helper()
+	mux := http.NewServeMux()
+	if err := RegisterFiles(mux, settings, connector); err != nil {
+		t.Fatal(err)
+	}
+	return mux
+}
+
+// Objetivo: servir solo archivos regulares contenidos en el workspace y conservar inline/download.
+// Flujo: ruta permitida con sufijo de línea → contenido inline; ruta fuera de raíz → 403.
+func TestWorkspaceFileBoundaryAndDisposition(t *testing.T) {
+	root := t.TempDir()
+	inside := filepath.Join(root, "readme.txt")
+	if err := os.WriteFile(inside, []byte("safe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("no"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := filesHandler(t, config.Settings{WorkspaceRoot: root, UploadDir: filepath.Join(t.TempDir(), "uploads"), UploadHostDir: filepath.Join(t.TempDir(), "visible")}, nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/files?path="+inside+":12", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Body.String() != "safe" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "inline;") || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="readme.txt"`) || strings.Contains(response.Header().Get("Content-Disposition"), root) {
+		t.Fatalf("allowed response: status=%d headers=%v body=%q", response.Code, response.Header(), response.Body.String())
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+inside+"&name=source%20file.txt", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="source%20file.txt"`) {
+		t.Fatalf("named workspace attachment: status=%d disposition=%q", response.Code, response.Header().Get("Content-Disposition"))
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/files?path="+outside, nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("outside workspace status=%d body=%q", response.Code, response.Body.String())
+	}
+	link := filepath.Join(root, "escape.txt")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/files?path="+link, nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("symlink outside workspace status=%d", response.Code)
+	}
+	html := filepath.Join(root, "page.html")
+	if err := os.WriteFile(html, []byte("<p>active</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/files?path="+html, nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "attachment;") {
+		t.Fatalf("active document must download: status=%d disposition=%q", response.Code, response.Header().Get("Content-Disposition"))
+	}
+	markdown := filepath.Join(root, "notes.md")
+	if err := os.WriteFile(markdown, []byte("markdown\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/files?path="+markdown, nil)
+	request.Header.Set("Range", "bytes=0-3")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusPartialContent || response.Header().Get("Content-Type") != "text/markdown; charset=utf-8" || response.Body.String() != "mark" {
+		t.Fatalf("range/mime response status=%d headers=%v body=%q", response.Code, response.Header(), response.Body.String())
+	}
+}
+
+// Objetivo: persistir uploads de forma privada y devolver adjuntos descargables o previews de imagen.
+// Flujo: multipart válido → almacenamiento/manifest → ruta visible → preview PNG validado.
+func TestUploadAndAttachmentPreview(t *testing.T) {
+	storage, visible := filepath.Join(t.TempDir(), "storage"), filepath.Join(t.TempDir(), "visible")
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("files", "folder\\photo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	png := []byte("\x89PNG\r\n\x1a\nfixture-image")
+	if _, err := part.Write(png); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Settings{UploadDir: storage, UploadHostDir: visible, MaxUploadBytes: 1024, MaxUploadTotalBytes: 2048, MaxUploadFiles: 2}
+	handler := filesHandler(t, settings, nil)
+	request := httptest.NewRequest(http.MethodPost, "/api/uploads", &body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("upload status=%d body=%s", response.Code, response.Body)
+	}
+	var result struct {
+		Files []struct {
+			Path  string `json:"path"`
+			Name  string `json:"name"`
+			Mime  string `json:"mime"`
+			Size  int    `json:"size"`
+			Image bool   `json:"image"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Files) != 1 || result.Files[0].Name != "photo.png" || result.Files[0].Mime != "image/png" || !result.Files[0].Image || result.Files[0].Size != len(png) {
+		t.Fatalf("upload metadata=%+v", result.Files)
+	}
+	filePath := filepath.Join(storage, filepath.Base(filepath.Dir(result.Files[0].Path)), filepath.Base(result.Files[0].Path))
+	info, err := os.Stat(filePath)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("stored file permissions/info=%v err=%v", info, err)
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].Path+"&name=wrong-name.bin", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="photo.png"`) {
+		t.Fatalf("manifest display name: status=%d disposition=%q", response.Code, response.Header().Get("Content-Disposition"))
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].Path+"&preview=1", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "image/png" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "inline;") || !bytes.Equal(response.Body.Bytes(), png) {
+		t.Fatalf("preview status=%d headers=%v body=%q", response.Code, response.Header(), response.Body.Bytes())
+	}
+	if !strings.Contains(response.Header().Get("Content-Disposition"), "filename=\"photo.png\"") {
+		t.Fatalf("preview disposition=%q", response.Header().Get("Content-Disposition"))
+	}
+}
+
+// Objetivo: impedir uploads mayores al límite por archivo y limpiar el lote incompleto.
+// Flujo: archivo excedido → 413 JSON → directorio temporal retirado.
+func TestUploadLimitRejectsAndCleansBatch(t *testing.T) {
+	storage := filepath.Join(t.TempDir(), "storage")
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, _ := writer.CreateFormFile("files", "large.bin")
+	_, _ = io.WriteString(part, "four")
+	_ = writer.Close()
+	settings := config.Settings{UploadDir: storage, UploadHostDir: filepath.Join(t.TempDir(), "visible"), MaxUploadBytes: 3, MaxUploadTotalBytes: 20, MaxUploadFiles: 2}
+	handler := filesHandler(t, settings, nil)
+	request := httptest.NewRequest(http.MethodPost, "/api/uploads", &body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge || !strings.Contains(response.Body.String(), "exceeds the per-file limit") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body)
+	}
+	entries, err := os.ReadDir(storage)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("incomplete upload retained: entries=%v err=%v", entries, err)
+	}
+}
+
+// Objetivo: limitar el número de partes de archivo y retirar el lote al excederlo.
+// Flujo: máximo configurado de uno → segunda parte → 413 JSON → sin archivos parciales.
+func TestUploadFileCountRejectsAndCleansBatch(t *testing.T) {
+	storage := filepath.Join(t.TempDir(), "storage")
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for _, name := range []string{"one.txt", "two.txt"} {
+		part, err := writer.CreateFormFile("files", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.WriteString(part, name)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Settings{UploadDir: storage, UploadHostDir: filepath.Join(t.TempDir(), "visible"), MaxUploadBytes: 20, MaxUploadTotalBytes: 40, MaxUploadFiles: 1}
+	handler := filesHandler(t, settings, nil)
+	request := httptest.NewRequest(http.MethodPost, "/api/uploads", &body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge || !strings.Contains(response.Body.String(), "At most 1 files are allowed") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body)
+	}
+	entries, err := os.ReadDir(storage)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("incomplete upload retained: entries=%v err=%v", entries, err)
+	}
+}
+
+// Objetivo: obtener imágenes anfitrionas por el contrato RPC y aceptar solo imágenes reales acotadas.
+// Flujo: sufijo admitido → fs/readFile → base64 PNG válido → respuesta inline.
+func TestHostImageReadsAndValidatesRPCResult(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\nfixture-image")
+	encoded, _ := json.Marshal(map[string]string{"dataBase64": base64.StdEncoding.EncodeToString(png)})
+	client := &fileClient{result: encoded}
+	handler := filesHandler(t, config.Settings{AppServerURL: "ws://fixture"}, fileConnector{client})
+	request := httptest.NewRequest(http.MethodGet, "/api/host-images?path=%2Fwork%2Fphoto.png", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "image/png" || !strings.HasPrefix(response.Header().Get("Content-Disposition"), "inline;") || !bytes.Equal(response.Body.Bytes(), png) {
+		t.Fatalf("status=%d headers=%v body=%q", response.Code, response.Header(), response.Body.Bytes())
+	}
+	if !strings.Contains(response.Header().Get("Content-Disposition"), `filename="photo.png"`) {
+		t.Fatalf("host image disposition=%q", response.Header().Get("Content-Disposition"))
+	}
+	if client.method != "fs/readFile" || client.params["path"] != "/work/photo.png" {
+		t.Fatalf("RPC method=%q params=%v", client.method, client.params)
+	}
+}
+
+// Objetivo: reportar 413 cuando el daemon devuelve una imagen decodificada mayor a 10 MiB.
+// Flujo: base64 válido sobredimensionado → tamaño decodificado excede máximo → HTTP 413.
+func TestHostImageDecodedSizeLimitReturns413(t *testing.T) {
+	data := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, int(maxHostImageBytes)+1-8)...)
+	encoded, err := json.Marshal(map[string]string{"dataBase64": base64.StdEncoding.EncodeToString(data)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &fileClient{result: encoded}
+	handler := filesHandler(t, config.Settings{AppServerURL: "ws://fixture"}, fileConnector{client})
+	request := httptest.NewRequest(http.MethodGet, "/api/host-images?path=%2Fwork%2Flarge.png", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("decoded oversized image status=%d body=%q", response.Code, response.Body.String())
+	}
+}

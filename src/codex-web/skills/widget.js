@@ -8,7 +8,17 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'skills-toggle';
-  button.textContent = 'Skills';
+  button.setAttribute('aria-label', 'Skills');
+  button.title = 'Skills';
+  // El icono complementa el texto accesible sin cambiar el comportamiento del selector.
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('focusable', 'false');
+  icon.innerHTML = '<path d="m12 3 1.8 5.7L19.5 10l-5.7 1.8L12 17.5l-1.8-5.7L4.5 10l5.7-1.3L12 3Zm6 12 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z"></path>';
+  const label = document.createElement('span');
+  label.textContent = 'Skills';
+  button.append(icon, label);
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-controls', 'available-skills-panel');
   const panel = document.createElement('div');
@@ -80,6 +90,13 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
     button.setAttribute('aria-expanded', String(!panel.hidden));
     if (!panel.hidden) { void load(); query.focus(); }
   });
+  // El toque externo cierra el menú sin interferir con la acción ni el foco del destino.
+  document.addEventListener('pointerdown', (event) => {
+    if (!panel.hidden && !wrapper.contains(event.target)) {
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    }
+  });
   query.addEventListener('input', renderOptions);
   select.addEventListener('change', () => { insert.disabled = !select.value; });
   insert.addEventListener('click', () => {
@@ -104,7 +121,13 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
   cwdInput?.addEventListener('change', () => { if (!panel.hidden) void load(); });
   return {
     mount(parent) {
-      if (!mounted) { parent.prepend(wrapper); mounted = true; }
+      if (!mounted) {
+        // Mantiene el selector junto al contexto sin añadir filas al escritor.
+        const modelStatus = document.getElementById('selected-model-status');
+        if (modelStatus) modelStatus.insertBefore(wrapper, modelStatus.querySelector('.context-indicator'));
+        else parent.prepend(wrapper);
+        mounted = true;
+      }
       return wrapper;
     },
     refresh() { if (!panel.hidden) void load(); },

@@ -27,6 +27,23 @@ function headerStatusPresentation(status, options = {}) {
   };
 }
 
+// Resume conversaciones con la misma semántica de estados del daemon y de resultados no leídos.
+function chatOverviewPresentation(entries) {
+  let blocked = false;
+  let running = false;
+  let ready = false;
+  for (const entry of entries || []) {
+    const info = threadStatusInfo(entry?.status, { pending: entry?.pending, active: entry?.active });
+    if (entry?.pending === true || info.key === 'waiting' || info.key === 'approval') blocked = true;
+    else if (info.key === 'active') running = true;
+    if (entry?.unread === true) ready = true;
+  }
+  if (blocked) return { key: 'blocked', label: 'Chats bloqueados', marker: '●' };
+  if (running) return { key: 'running', label: 'Chats en proceso', marker: '●' };
+  if (ready) return { key: 'ready', label: 'Resultados listos para revisar', marker: '●' };
+  return { key: 'none', label: 'Chats', marker: '' };
+}
+
 // La vista alternativa reúne estados sin descartar sesiones con metadatos ausentes.
 function groupThreadsByStatus(entries) {
   const priority = ['error', 'approval', 'waiting', 'active', 'idle', 'not-loaded', 'unknown'];
@@ -70,5 +87,57 @@ function createThreadGroupingPreference(storage = null) {
   };
 }
 
-const threadStatusDomain = { threadStatusInfo, headerStatusPresentation, groupThreadsByStatus, createThreadGroupingPreference };
+// Abrevia únicamente marcas del mismo día local y conserva fecha en los demás casos.
+function formatRecentMessageTime(date, now = new Date(), locale = undefined) {
+  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  const options = sameDay ? { hour: 'numeric', minute: '2-digit' } : {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  };
+  return new Intl.DateTimeFormat(locale, options).format(date);
+}
+
+// Mueve la misma marca al pie del mensaje sin alterar actividades ni su metadato accesible.
+function placeMessageTimestamp(timestamp) {
+  const message = timestamp.closest('.message');
+  if (message && timestamp.parentElement !== message) message.append(timestamp);
+}
+
+// Resume la antigüedad del mensaje propio con el reloj y el idioma del navegador.
+function formatUserRelativeTime(date, now = new Date(), locale = undefined) {
+  const seconds = (date.getTime() - now.getTime()) / 1000;
+  const absolute = Math.abs(seconds);
+  const [unit, size] = absolute < 60 ? ['second', 1] : absolute < 3600 ? ['minute', 60] : absolute < 86400 ? ['hour', 3600] : ['day', 86400];
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(Math.trunc(seconds / size), unit);
+}
+
+// La fecha precede a la antigüedad, que solo se muestra dentro de las primeras 24 horas.
+function formatMessageTimeLabel(date, now = new Date(), locale = undefined) {
+  const absolute = formatRecentMessageTime(date, now, locale);
+  const elapsed = now.getTime() - date.getTime();
+  return elapsed >= 0 && elapsed < 86400000 ? `${absolute} · ${formatUserRelativeTime(date, now, locale)}` : absolute;
+}
+
+// Solo se presenta duración explícita y válida del daemon, una vez por turno finalizado.
+function completedTurnDurations(entries, turns) {
+  const last = new Map();
+  for (const entry of entries) {
+    if (entry.kind !== 'message' || entry.role !== 'agent' || !entry.turnId) continue;
+    const previous = last.get(entry.turnId);
+    if (!previous || previous.phase !== 'final_answer' || entry.phase === 'final_answer') last.set(entry.turnId, entry);
+  }
+  return turns.flatMap(turn => {
+    const entry = last.get(turn.id);
+    return entry && turn.status === 'completed' && typeof turn.durationMs === 'number' && Number.isFinite(turn.durationMs) && turn.durationMs >= 0
+      ? [{ entry, milliseconds: turn.durationMs }] : [];
+  });
+}
+
+function formatWorkedDuration(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  return [hours ? `${hours} h` : '', minutes ? `${minutes} min` : '', `${seconds % 60} s`].filter(Boolean).join(' ');
+}
+
+const threadStatusDomain = { threadStatusInfo, headerStatusPresentation, chatOverviewPresentation, groupThreadsByStatus, createThreadGroupingPreference, formatRecentMessageTime, placeMessageTimestamp, formatUserRelativeTime, formatMessageTimeLabel, completedTurnDurations, formatWorkedDuration };
 if (typeof module !== 'undefined') module.exports = threadStatusDomain;

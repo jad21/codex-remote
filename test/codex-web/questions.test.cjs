@@ -4,6 +4,9 @@ const {
   normalizeInputQuestion,
   buildQuestionAnswer,
   canRespondToInputRequest,
+  normalizeAsyncQuestion,
+  buildAsyncQuestionDraft,
+  appendAsyncResponseDraft,
 } = require('../../src/codex-web/questions/model.cjs');
 
 test('structured question answers require explicit valid choices or permitted free text', () => {
@@ -53,4 +56,44 @@ test('requests require a live matching thread and do not expose subagent reply c
   assert.equal(canRespondToInputRequest({ requestLive: false, selected: true, readOnly: false }), false);
   assert.equal(canRespondToInputRequest({ requestLive: true, selected: false, readOnly: false }), false);
   assert.equal(canRespondToInputRequest({ requestLive: true, selected: true, readOnly: true }), false);
+});
+
+test('normalizes asynchronous question choices without requiring unsupported IDs', () => {
+  // Objetivo: presentar opciones reales de agentMessage.questions y asociarlas mediante item/index.
+  // ```mermaid
+  // flowchart LR
+  //   Q[question object] --> N[title + prompt + validated options]
+  //   N --> K[key from turn/item/index, not question.id]
+  // ```
+  assert.deepEqual(normalizeAsyncQuestion({
+    title: 'Entorno', question: '¿Cuál?', options: [{ label: 'Local', description: 'En este equipo' }, 'Remoto'],
+  }), {
+    title: 'Entorno', prompt: '¿Cuál?', options: [
+      { label: 'Local', description: 'En este equipo' }, { label: 'Remoto', description: '' },
+    ], allowOther: true,
+  });
+});
+
+test('builds an explicit reviewable draft from a choice and optional additional context', () => {
+  // Objetivo: convertir selección/texto opcional en un borrador explícito, sin responder automáticamente.
+  // Flujo: opción elegida + contexto adicional → texto revisable → escritor.
+  const question = normalizeAsyncQuestion({ title: 'Destino', question: '¿Dónde?', options: ['Local', 'Remoto'] });
+  assert.equal(buildAsyncQuestionDraft(question, { choice: 'Remoto', additionalText: 'Solo lectura' }),
+    'Destino\n¿Dónde?\nRespuesta seleccionada: Remoto\nContexto adicional: Solo lectura');
+  assert.equal(buildAsyncQuestionDraft(question, { additionalText: 'Sin elegir' }),
+    'Destino\n¿Dónde?\nRespuesta: Sin elegir');
+  const freeText = normalizeAsyncQuestion({ question: '¿Qué necesitas?' });
+  assert.equal(buildAsyncQuestionDraft(freeText, { additionalText: 'Una explicación breve' }),
+    '¿Qué necesitas?\nRespuesta: Una explicación breve');
+  assert.throws(() => buildAsyncQuestionDraft(freeText, {}), /answer/);
+});
+
+test('appends a prepared answer without altering existing writer text', () => {
+  // Objetivo: preservar todo el borrador al preparar una respuesta y dejar el envío manual.
+  // Flujo: borrador anterior + acción explícita → texto original intacto + separador revisable.
+  const oldDraft = 'Conserva esta nota\n';
+  const prepared = 'Destino\nRespuesta seleccionada: Remoto';
+  assert.equal(appendAsyncResponseDraft(oldDraft, prepared), `${oldDraft}\n---\n${prepared}`);
+  assert.equal(appendAsyncResponseDraft('', prepared), prepared);
+  assert.equal(appendAsyncResponseDraft(`${oldDraft}\n---\n${prepared}`, prepared), `${oldDraft}\n---\n${prepared}`);
 });

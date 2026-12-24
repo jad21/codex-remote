@@ -109,11 +109,11 @@ function formatSubagentLabel(thread) {
   return { name: suppliedName?.trim() || 'Subagente', role };
 }
 
-// Oculta solo el estado vacío confirmado; carga y error conservan una acción recuperable.
+// Muestra el acceso únicamente si hay al menos un subagente confirmado.
 function subagentTogglePresentation(state, { isChild = false, unreadCount = 0 } = {}) {
   const status = state?.status || 'idle';
   const children = Array.isArray(state?.children) ? state.children : [];
-  if (status === 'ready' && children.length === 0) {
+  if (!isChild && children.length === 0) {
     return { visible: false, visibleText: '', ariaLabel: '', title: '' };
   }
   const subject = isChild ? 'otros subagentes' : 'subagentes de la sesión';

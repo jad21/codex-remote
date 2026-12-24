@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle } = require('../../src/codex-web/threads/title.cjs');
+const { normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle, threadDisplayTitle } = require('../../src/codex-web/threads/title.cjs');
 
 test('valid title updates identify selected conversations without coupling to sidebar mode', () => {
   // Objetivo: un evento del daemon afecta solo el hilo identificado y el encabezado seleccionado.
@@ -72,4 +72,21 @@ test('asynchronous title resolution accepts only the currently selected conversa
   assert.equal(resolveSelectedThreadTitle('child', 'Revisión', 'child'), 'Revisión');
   assert.equal(resolveSelectedThreadTitle('child', null, 'child'), 'Nueva conversación');
   assert.equal(resolveSelectedThreadTitle('parent', 'Anterior', 'child'), null);
+});
+
+// Objetivo: identificar subagentes localmente sin título, usando nombre real disponible y sin renombrar remotamente.
+// ```mermaid
+// flowchart TD
+//   A[Subagente seleccionado] --> B{¿Tiene título?}
+//   B -->|sí| T[Título existente]
+//   B -->|no| C{¿Tiene nombre real?}
+//   C -->|sí| N[Nombre real local]
+//   C -->|no| F[Subagente, fallback claro]
+// ```
+test('usa el nombre real como título local de subagente si falta título', () => {
+  assert.equal(threadDisplayTitle({name: 'Exploradora', parentThreadId: 'parent'}), 'Exploradora');
+  assert.equal(threadDisplayTitle({name: '   ', agentNickname: 'worker-2', parentThreadId: 'parent'}), 'worker-2');
+  assert.equal(threadDisplayTitle({parentThreadId: 'parent'}), 'Subagente');
+  assert.equal(threadDisplayTitle({name: 'Sesión titular'}), 'Sesión titular');
+  assert.equal(threadDisplayTitle({}), null);
 });
