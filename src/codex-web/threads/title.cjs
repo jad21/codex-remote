@@ -1,0 +1,29 @@
+// Valida la notificación oficial de nombre antes de propagarla a vistas.
+function normalizeThreadNameUpdate(method, params) {
+  if (method !== 'thread/name/updated' || typeof params?.threadId !== 'string' || !params.threadId
+    || typeof params.name !== 'string' || !params.name.trim()) return null;
+  return { threadId: params.threadId, name: params.name };
+}
+
+// Solo reemplaza el encabezado cuando el evento corresponde a la selección actual.
+function selectedThreadTitle(update, selectedThreadId) {
+  return update?.threadId && update.threadId === selectedThreadId && update.name?.trim()
+    ? update.name : null;
+}
+
+// Centraliza un título completo estable y el respaldo visible para una selección sin nombre.
+function threadTitlePresentation(name) {
+  const full = typeof name === 'string' && name.trim() ? name.trim() : 'Nueva conversación';
+  return { full, fallback: !(typeof name === 'string' && name.trim()) };
+}
+
+// Solo acepta la resolución asíncrona del hilo aún seleccionado; un nombre ausente usa respaldo.
+function resolveSelectedThreadTitle(threadId, name, selectedThreadId) {
+  if (typeof threadId !== 'string' || !threadId || threadId !== selectedThreadId) return null;
+  return threadTitlePresentation(name).full;
+}
+
+const threadTitleDomain = {
+  normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle,
+};
+if (typeof module !== 'undefined') module.exports = threadTitleDomain;

@@ -1,0 +1,134 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  createSubagentNavigation,
+  resolveSubagentPanelPlacement,
+  saveDraftText,
+  restoreDraftText,
+  saveDraftAttachments,
+  restoreDraftAttachments,
+} = require('../../src/codex-web/threads/navigation.cjs');
+
+test('parent selection stays writable while only a confirmed child becomes read-only', () => {
+  // Objetivo: el modo de solo lectura depende de filiación explícita del protocolo.
+  // ```mermaid
+  // flowchart LR
+  //   P[principal] -->|parentThreadId exacto| C[hijo solo lectura]
+  //   P -->|sin parentThreadId| W[principal escribible]
+  // ```
+  const navigation = createSubagentNavigation();
+  assert.deepEqual(navigation.select('parent'), {
+    threadId: 'parent', parentThreadId: null, isChild: false, readOnly: true, classificationPending: true,
+  });
+  assert.deepEqual(navigation.select('parent', { id: 'parent' }), {
+    threadId: 'parent', parentThreadId: 'parent', isChild: false, readOnly: false, classificationPending: false,
+  });
+  assert.deepEqual(navigation.select('child', { parentThreadId: 'parent' }), {
+    threadId: 'child', parentThreadId: 'parent', isChild: true, readOnly: true, classificationPending: false,
+  });
+});
+
+test('subagent source without parent metadata remains fail-closed and cannot enable a writer', () => {
+  // Objetivo: un marcador de subagente sin filiación suficiente nunca se habilita como raíz.
+  // ```mermaid
+  // flowchart LR
+  //   S[source subAgent] -->|sin parentThreadId| P[pendiente y solo lectura]
+  //   R[relación exacta confirmada] --> C[hijo solo lectura]
+  // ```
+  const navigation = createSubagentNavigation();
+  assert.deepEqual(navigation.select('child', { id: 'child', source: 'subAgent' }), {
+    threadId: 'child', parentThreadId: null, isChild: false, readOnly: true, classificationPending: true,
+  });
+  assert.equal(navigation.select('child', { id: 'child', threadSource: { type: 'subAgent' } }).readOnly, true);
+  assert.equal(navigation.select('child', { id: 'child', source: 'subAgent', parentThreadId: 'parent' }).isChild, true);
+});
+
+test('opening a confirmed sibling preserves the same parent and cannot infer unrelated forks', () => {
+  // Objetivo: cambiar entre hermanos conserva padre y una relación desconocida no bloquea escritura.
+  // ```mermaid
+  // flowchart LR
+  //   P --> A[hijo A]
+  //   P --> B[hijo B]
+  //   X[forkedFromId solamente] -. no filiación .-> W[no es hijo confirmado]
+  // ```
+  const navigation = createSubagentNavigation();
+  assert.equal(navigation.openChild('parent', { id: 'first', parentThreadId: 'parent' }), true);
+  assert.equal(navigation.select('first').readOnly, true);
+  assert.equal(navigation.openChild('parent', { id: 'second', parentThreadId: 'parent' }), true);
+  assert.deepEqual(navigation.select('second'), {
+    threadId: 'second', parentThreadId: 'parent', isChild: true, readOnly: true, classificationPending: false,
+  });
+  assert.equal(navigation.openChild('parent', { id: 'bad', parentThreadId: 'other' }), false);
+  assert.deepEqual(navigation.select('fork', { forkedFromId: 'parent' }), {
+    threadId: 'fork', parentThreadId: 'fork', isChild: false, readOnly: false, classificationPending: false,
+  });
+});
+
+test('returning to a known parent restores writable mode without losing child mapping', () => {
+  // Objetivo: el padre sigue identificado al regresar desde un hilo de hijo.
+  // ```mermaid
+  // flowchart LR
+  //   P --> C[solo lectura]
+  //   C -->|volver| P[escritura restaurada]
+  // ```
+  const navigation = createSubagentNavigation();
+  navigation.openChild('parent', { id: 'child', parentThreadId: 'parent' });
+  navigation.select('child');
+  assert.deepEqual(navigation.select('parent'), {
+    threadId: 'parent', parentThreadId: 'parent', isChild: false, readOnly: false, classificationPending: false,
+  });
+  assert.deepEqual(navigation.select('child'), {
+    threadId: 'child', parentThreadId: 'parent', isChild: true, readOnly: true, classificationPending: false,
+  });
+});
+
+test('draft attachments stay scoped to the parent and are restored once', () => {
+  // Objetivo: cambiar a un hijo no filtra adjuntos del padre y volver los recupera.
+  // ```mermaid
+  // flowchart LR
+  //   P[draft + attachments] --> S[guardar por parent key]
+  //   S --> C[hijo sin adjuntos]
+  //   C -->|volver| R[restaurar parent attachments]
+  // ```
+  const drafts = new Map();
+  const parentAttachments = [{ id: 'file-1', name: 'notes.txt' }];
+  saveDraftAttachments(drafts, 'thread:parent', parentAttachments);
+  assert.deepEqual(restoreDraftAttachments(drafts, 'thread:child'), []);
+  assert.deepEqual(restoreDraftAttachments(drafts, 'thread:parent'), parentAttachments);
+  assert.deepEqual(restoreDraftAttachments(drafts, 'thread:parent'), []);
+  saveDraftAttachments(drafts, 'thread:parent', []);
+  assert.equal(drafts.has('thread:parent'), false);
+});
+
+test('mobile and selected-child navigation place a reachable sibling list in the topbar', () => {
+  // Objetivo: abrir la lista sin descubrir el sidebar en móvil y cambiar hermanos desde un hijo.
+  // ```mermaid
+  // flowchart LR
+  //   M[móvil] --> T[lista en encabezado]
+  //   C[hijo seleccionado] --> T
+  //   D[desktop padre] --> S[lista bajo fila sidebar]
+  // ```
+  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: false }), 'topbar');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: true, isChild: true }), 'topbar');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: true }), 'topbar');
+  assert.equal(resolveSubagentPanelPlacement({ mobile: false, isChild: false }), 'sidebar');
+});
+
+test('parent composer text and attachments restore independently after visiting a child', () => {
+  // Objetivo: preservar todos los datos del borrador del padre, sin filtrarlos al hijo.
+  // ```mermaid
+  // flowchart LR
+  //   P[text + file] --> S[guardar con clave P]
+  //   S --> C[clave C vacía]
+  //   C --> R[restaurar texto y file en P]
+  // ```
+  const textDrafts = new Map();
+  const attachmentDrafts = new Map();
+  const attachments = [{ id: 'file-1', name: 'notes.txt' }];
+  saveDraftText(textDrafts, 'thread:parent', 'borrador del padre');
+  saveDraftAttachments(attachmentDrafts, 'thread:parent', attachments);
+  assert.equal(restoreDraftText(textDrafts, 'thread:child'), '');
+  assert.deepEqual(restoreDraftAttachments(attachmentDrafts, 'thread:child'), []);
+  assert.equal(restoreDraftText(textDrafts, 'thread:parent'), 'borrador del padre');
+  assert.deepEqual(restoreDraftAttachments(attachmentDrafts, 'thread:parent'), attachments);
+});

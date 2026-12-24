@@ -1,0 +1,6 @@
+node_modules/
+.unkernel-data/
+.env
+/.codex-web-data/
+/.playwright-cli/
+/third_party/
