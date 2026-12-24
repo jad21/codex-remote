@@ -1,0 +1,10 @@
+github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
+github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
+github.com/jad21/di v0.0.0-20250707153754-87184c65a967 h1:6vVrEFGgbg7nMXZOuQA8J+QzTChA03Ur9nkJmyv/Fq0=
+github.com/jad21/di v0.0.0-20250707153754-87184c65a967/go.mod h1:doAe/4xTwLUOXR7ajwevjSGWQprUTR58wVmTO16tT+4=
+github.com/jad21/ki v0.0.0-20261207220317-c31233ffb962 h1:qALzgSTSbhiokGU86EO38Isg5WzLa2dkchFy/TvzdGs=
+github.com/jad21/ki v0.0.0-20261207220317-c31233ffb962/go.mod h1:MP4lvAjl1cCgOZoOP4R7SHYhkpq/r4u753icxRjHvF0=
+github.com/mattn/go-sqlite3 v1.14.24 h1:tpSp2G2KyMnnQu99ngJ47EIkWVmliIizyZBfPrBWDRM=
+github.com/mattn/go-sqlite3 v1.14.24/go.mod h1:Uh1q+B4BYcTPb+yiD3kU8Ct7aC0hY9fxUwlHK0RXw+Y=
+golang.org/x/text v0.22.0 h1:bofq7m3/HAFvbF51jz3Q9wLg3jkvSPuiZu/pD1XwgtM=
+golang.org/x/text v0.22.0/go.mod h1:YRoo4H8PVmsu+E3Ou7cqLVH8oXWIHVoX0jqUWALQhfY=

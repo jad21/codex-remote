@@ -1,0 +1,930 @@
+--- upstream
++++ adapted
+@@ -279,32 +279,56 @@
+ }
+ 
+ function themeName(value) {
++  const selected = globalThis.CodexTheme?.catalog?.().find((theme) => theme.id === value);
++  if (selected) return selected.name;
+   return value ? `${value[0].toUpperCase()}${value.slice(1)}` : "System";
+ }
+ 
+ function renderThemeControl() {
+   const theme = globalThis.CodexTheme;
+-  const options = [
+-    ["system", ui.themeSystem],
+-    ["light", ui.themeLight],
+-    ["dark", ui.themeDark],
+-  ];
++  const container = document.querySelector(".theme-options");
+   if (!theme) {
+-    for (const [, button] of options) button.disabled = true;
++    for (const button of container?.querySelectorAll(".theme-option") || []) button.disabled = true;
+     ui.themeSummary.textContent = "Theme controls are unavailable.";
+     return;
+   }
+   const preference = theme.preference();
+   const effective = theme.effectiveTheme();
+-  for (const [value, button] of options) {
+-    const selected = preference === value;
++  const options = typeof theme.catalog === "function" ? theme.catalog() : [
++    { id: "system", name: "System", description: "Browser / OS" },
++    { id: "light", name: "Light", description: "Always light" },
++    { id: "dark", name: "Dark", description: "Always dark" },
++  ];
++  const existing = new Map([...container.querySelectorAll(".theme-option")]
++    .map((button) => [button.dataset.themePreference, button]));
++  const rendered = [];
++  for (const option of options) {
++    let button = existing.get(option.id);
++    if (!button) {
++      button = document.createElement("button");
++      button.type = "button";
++      button.className = "theme-option";
++      button.dataset.themePreference = option.id;
++    }
++    button.replaceChildren();
++    const name = document.createElement("strong");
++    name.textContent = option.name;
++    const description = document.createElement("small");
++    description.textContent = option.description || (option.mode === "dark" ? "Dark palette" : "Light palette");
++    button.append(name, description);
++    const selected = preference === option.id;
+     button.disabled = false;
+     button.classList.toggle("selected", selected);
+     button.setAttribute("aria-pressed", String(selected));
++    rendered.push(button);
+   }
++  container.replaceChildren(...rendered);
++  const status = typeof theme.status === "function" ? theme.status() : {};
+   ui.themeSummary.textContent = preference === "system"
+     ? `Following the browser / OS setting (${themeName(effective)}).`
+-    : `Using ${themeName(preference)} mode on this browser.`;
++    : `Using ${themeName(preference)} theme on this browser.`;
++  if (status.error) ui.themeSummary.textContent += " Theme catalog unavailable; using a built-in fallback.";
++  else if (status.invalidCount) ui.themeSummary.textContent += ` ${status.invalidCount} invalid theme file(s) skipped.`;
+ }
+ 
+ function setPreferencesOpen(open, moveFocus = true) {
+@@ -404,6 +428,7 @@
+ }
+ 
+ function applyUsageLimits(result) {
++  contextWidget.accountLimits(result);
+   if (!result || typeof result !== "object") return;
+   const accountId = typeof result.accountId === "string" ? result.accountId : null;
+   if (accountId) {
+@@ -502,6 +527,12 @@
+   updateResponseForkControls();
+   renderRequests();
+   renderPendingQuestions();
++  questionsWidget?.render(inputRequest, {
++    readOnly: threadSubagentsWidget.isReadOnly(),
++    ready: state.ready,
++  });
++  const submissionModeLabel = document.querySelector(".submission-mode-label");
++  if (submissionModeLabel) submissionModeLabel.hidden = Boolean(inputRequest);
+   renderThinkingIndicator(busy);
+   renderModelStatus();
+ }
+@@ -515,12 +546,24 @@
+   const turnId = selectedTurnId();
+   const stopping = state.interruptingTurns.has(turnId);
+   const hasInput = Boolean(ui.prompt.value.trim() || state.attachments.length || state.uploading);
++  const inputRequest = selectedInputRequest();
++  if (inputRequest) {
++    ui.send.disabled = true;
++    ui.send.type = "button";
++    ui.send.title = "Responde la pregunta estructurada";
++    ui.send.setAttribute("aria-label", "Responde la pregunta estructurada");
++    ui.send.classList.remove("is-stop-action");
++    return;
++  }
+   const stop = busy && !hasInput;
+   const blocked = selectedThreadSubmitting() || (busy && !turnId)
+     || (!stop && selectedInputRequest()?.requestDisconnected);
+   ui.send.disabled = !state.ready || blocked || state.uploading || stopping
+     || selectedThreadForking();
+-  ui.send.textContent = stopping ? "Stopping…" : stop ? "Stop" : busy ? "Reply" : "Send";
++  const actionLabel = stopping ? "Stopping…" : stop ? "Stop" : busy ? "Reply" : "Send";
++  ui.send.querySelector(".send-label").textContent = actionLabel;
++  ui.send.setAttribute("aria-label", actionLabel);
++  ui.send.classList.toggle("is-stop-action", stop || stopping);
+   // Stop is a deliberate button action. Enter in the text box only sends input.
+   ui.send.type = stop || stopping ? "button" : "submit";
+   ui.send.title = stop || stopping ? "Stop the current task"
+@@ -688,6 +731,9 @@
+       questions.push({
+         key: JSON.stringify([state.threadId, selectedTurnId(), item.id, index]),
+         text: inputQuestionText(question),
++        async: {
++          question, threadId: state.threadId, turnId: selectedTurnId(), itemId: item.id, index,
++        },
+       });
+     }
+   }
+@@ -719,12 +765,21 @@
+     }
+     if (entry.text !== question.text) {
+       entry.text = question.text;
+-      const render = globalThis.CodexMarkdown?.render;
+-      entry.body.classList.toggle("plain-text", !render);
+-      if (render) entry.body.replaceChildren(render(question.text));
+-      else entry.body.textContent = question.text;
++      if (!question.async) {
++        const render = globalThis.CodexMarkdown?.render;
++        entry.body.classList.toggle("plain-text", !render);
++        if (render) entry.body.replaceChildren(render(question.text));
++        else entry.body.textContent = question.text;
++      }
+       changed = true;
+     }
++    if (question.async && asyncQuestionsWidget) {
++      asyncQuestionsWidget.render(entry.body, question.async.question, question.key, {
++        ready: state.ready,
++        readOnly: threadSubagentsWidget.isReadOnly(),
++        context: question.async,
++      });
++    }
+     if (ui.pendingQuestionsList.children[index] !== entry.node) {
+       ui.pendingQuestionsList.insertBefore(entry.node, ui.pendingQuestionsList.children[index] || null);
+       changed = true;
+@@ -733,9 +788,12 @@
+   const title = `${questions.length} question${questions.length === 1 ? "" : "s"} awaiting your reply`;
+   if (ui.pendingQuestionsTitle.textContent !== title) ui.pendingQuestionsTitle.textContent = title;
+   const inputRequest = selectedInputRequest();
+-  const hint = inputRequest?.requestDisconnected ? "Reconnecting… Your reply will stay in the message box."
+-    : inputRequest ? "Reply to question 1 in the message box below."
+-      : "Reply in the message box below.";
++  const hasAsyncQuestion = questions.some((question) => Boolean(question.async));
++  const hint = inputRequest?.requestDisconnected
++    ? "Reconectando pregunta… La tarjeta conserva el estado de respuesta."
++    : inputRequest ? "Responde en la tarjeta estructurada; el borrador se conserva."
++      : hasAsyncQuestion ? "Elige una opción o escribe otra respuesta; revísala antes de enviar."
++        : "Responde en el escritor.";
+   if (ui.pendingQuestionsHint.textContent !== hint) {
+     ui.pendingQuestionsHint.textContent = hint;
+     changed = true;
+@@ -1145,6 +1203,7 @@
+ }
+ 
+ function mergeThreadSnapshot(thread) {
++  if (thread?.id === state.threadId) threadSubagentsWidget.select(thread.id, thread);
+   if (!thread?.id) return null;
+   rememberChatModel(thread.id, thread.model);
+   const previous = state.threadCache.get(thread.id);
+@@ -1227,19 +1286,15 @@
+ }
+ 
+ function saveComposerDraft(key = state.composerKey) {
+-  if (ui.prompt.value) state.composerDrafts.set(key, ui.prompt.value);
+-  else state.composerDrafts.delete(key);
++  threadNavigationDomain.saveDraftText(state.composerDrafts, key, ui.prompt.value);
+ }
+ 
+ function restoreComposerDraft(key = state.composerKey) {
+-  ui.prompt.value = state.composerDrafts.get(key) || "";
++  ui.prompt.value = threadNavigationDomain.restoreDraftText(state.composerDrafts, key);
+   ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);
+   resetPromptHistoryNavigation();
+-  if (state.composerAttachmentDrafts.has(key)) {
+-    state.attachments = state.composerAttachmentDrafts.get(key);
+-    state.composerAttachmentDrafts.delete(key);
+-    renderAttachments();
+-  }
++  state.attachments = threadNavigationDomain.restoreDraftAttachments(state.composerAttachmentDrafts, key);
++  renderAttachments();
+   updateComposerAction();
+ }
+ 
+@@ -1434,7 +1489,10 @@
+ 
+ function effectiveChatSettings(value = {}) {
+   const overrides = normalizeChatSettings(value);
+-  const effective = normalizeChatSettings(state.chatDefaults);
++  let effective = normalizeChatSettings(state.chatDefaults);
++  if (!state.threadId && globalThis.CodexThreadSettings?.applyDaemonDefaults) {
++    effective = normalizeChatSettings(globalThis.CodexThreadSettings.applyDaemonDefaults(effective, state.configDefaults));
++  }
+   if (state.threadId) effective.model = state.chatModels.get(state.threadId) || "";
+   for (const field of CHAT_SETTING_FIELDS) {
+     if (overrides[field]) effective[field] = overrides[field];
+@@ -1792,13 +1850,7 @@
+ }
+ 
+ function turnSettingsParams(settings) {
+-  const params = {};
+-  for (const field of CHAT_SETTING_FIELDS) {
+-    if (field === "toolActivity") continue; // Browser display only, never an app-server parameter.
+-    const value = field === "cwd" ? settings.cwd?.trim() : settings[field];
+-    if (value) params[field] = value;
+-  }
+-  return params;
++  return globalThis.CodexThreadSettings?.turnParams(settings, CHAT_SETTING_FIELDS) || {};
+ }
+ 
+ function threadSettingsParams(settings) {
+@@ -1888,7 +1940,7 @@
+   try {
+     const [models, config, requirements, profiles] = await Promise.allSettled([
+       listAvailableModels(),
+-      rpc("config/read", { includeLayers: false }),
++      rpc("config/read", { cwd: currentWorkingFolder(), includeLayers: false }),
+       rpc("configRequirements/read", {}),
+       rpc("permissionProfile/list", { cwd: currentWorkingFolder() }),
+     ]);
+@@ -1900,7 +1952,13 @@
+     } else {
+       ui.modelCatalogStatus.textContent = `Could not refresh models: ${models.reason.message}. Previous choices are unchanged.`;
+     }
+-    if (config.status === "fulfilled") state.configDefaults = config.value?.config || {};
++    if (config.status === "fulfilled") {
++      const daemonConfig = config.value?.config || {};
++      const defaults = globalThis.CodexThreadSettings?.resolveDaemonModelDefaults(daemonConfig, models.value || []);
++      state.configDefaults = defaults
++        ? { ...daemonConfig, model: defaults.model, effort: defaults.effort }
++        : daemonConfig;
++    }
+     if (requirements.status === "fulfilled") {
+       state.configRequirements = requirements.value?.requirements || null;
+     }
+@@ -2034,14 +2092,7 @@
+     button.setAttribute("aria-hidden", String(!mobile));
+     button.setAttribute("tabindex", mobile ? "0" : "-1");
+     button.setAttribute("aria-expanded", String(state.sidebarOpen));
+-    button.setAttribute(
+-      "aria-label",
+-      state.sidebarOpen ? "Close conversations" : "Open conversations",
+-    );
+-    button.title = state.sidebarOpen
+-      ? "Close conversations"
+-      : "Open conversations";
+-    button.textContent = "Chats";
++    // El icono y su descripción de estado pertenecen al widget de conversaciones.
+   }
+ }
+ 
+@@ -3128,6 +3179,8 @@
+       state.connectionGeneration += 1;
+       state.ready = true;
+       setStatus("connected", "online");
++      queueWidget?.connectionChanged(true);
++      threadSubagentsWidget.connectionChanged();
+       accountControls?.connectionChanged(true);
+       notice("");
+       updateControls();
+@@ -3160,6 +3213,8 @@
+   socket.addEventListener("close", () => {
+     if (state.ws !== socket) return;
+     state.ready = false;
++    queueWidget?.connectionChanged(false);
++    agentStatusToasts.resetBaseline();
+     accountControls?.connectionChanged(false);
+     window.clearTimeout(state.usageRefreshTimer);
+     state.activeTurns.clear();
+@@ -3255,6 +3310,10 @@
+ }
+ 
+ function handleNotification(method, params) {
++  contextWidget.handleNotification(method, params);
++  threadSubagentsWidget.handleNotification(method, params);
++  threadTitleWidget.handleNotification(method, params);
++  queueWidget?.handleNotification(method, params);
+   accountControls?.notification(method, params);
+   switch (method) {
+     case "codex-web/pins/updated":
+@@ -3326,6 +3385,7 @@
+       refreshThreads();
+       return;
+     case "turn/started":
++      agentStatusToasts.turnStarted(params.threadId);
+       {
+         const summary = state.threadQuestionTurns.get(params.threadId);
+         const previous = summary?.turn;
+@@ -3341,6 +3401,18 @@
+       refreshThreads();
+       return;
+     case "turn/completed":
++      {
++        const thread = state.threads.find((item) => item.id === params.threadId)
++          || cachedThread(params.threadId, false)?.thread;
++        agentStatusToasts.completed(params.threadId, params.turn?.id, params.turn?.status,
++          thread ? threadLabel(thread) : "Conversación",
++          state.threadId === params.threadId && document.visibilityState === "visible" && !state.searchOpen,
++          thread?.parentThreadId || null);
++        if (params.turn?.status === "completed" && params.turn.id) {
++          void soundNotifications?.notify({ kind: "completed", threadId: params.threadId,
++            eventId: String(params.turn.id), isNew: true, parentThreadId: thread?.parentThreadId || null });
++        }
++      }
+       observeUsageLimitError(params.turn?.error);
+       // item/* notifications are the ordering authority for a live turn. The
+       // completion snapshot can omit live-only tools and use canonical IDs, so
+@@ -3405,31 +3477,19 @@
+       appendCachedReasoning(params);
+       reconcileMissingTurnPrefix(params);
+       if (params.threadId === state.threadId) {
+-        upsertActivity(
+-          resolvedThreadItemId(params.threadId, params.turnId, params.itemId),
+-          "reasoning",
+-          params.delta,
+-          true,
+-          params.threadId,
+-          params.turnId,
+-        );
++        upsertMessage(resolvedThreadItemId(params.threadId, params.turnId, params.itemId),
++          "agent", params.delta, true, params.threadId, params.turnId);
+       }
+       return;
+     case "item/commandExecution/outputDelta":
+-      appendCachedText(params, "commandExecution", "aggregatedOutput");
++      const commandItem = appendCachedText(params, "commandExecution", "aggregatedOutput");
+       reconcileMissingTurnPrefix(params);
+-      if (params.threadId === state.threadId) {
+-        upsertToolActivity(
+-          resolvedThreadItemId(params.threadId, params.turnId, params.itemId),
+-          "command",
+-          params.delta,
+-          true,
+-          params.threadId,
+-          params.turnId,
+-        );
++      if (params.threadId === state.threadId && commandItem) {
++        renderItem(commandItem, false, params.threadId, params.turnId);
+       }
+       return;
+     case "serverRequest/resolved":
++      questionsWidget?.render(null);
+       removeRequest(params.requestId);
+       return;
+     case "error":
+@@ -3643,6 +3703,7 @@
+       preview.setAttribute("loading", "lazy");
+       preview.setAttribute("decoding", "async");
+       link.append(preview);
++      CodexImagePreview.attachImagePreview(link, preview, attachment, CodexImagePreview.openImagePreview);
+     }
+ 
+     const label = document.createElement("span");
+@@ -3776,9 +3837,11 @@
+   const turn = findCachedTurn(cachedThread(entry.threadId, false), entry.turnId);
+   const model = validTurnModel(turn?.model) ? turn.model
+     : state.turnModels.get(turnModelKey(entry.threadId, entry.turnId));
+-  entry.modelLabel.textContent = model ? chatSettingValueLabel("model", model) : "Model unavailable";
+-  entry.modelLabel.title = model ? `Model used for this turn: ${model}`
+-    : "The model used for this turn was not recorded. It cannot be inferred from current settings.";
++  // El historial sin metadato de modelo no debe inventar ni ocupar una línea vacía.
++  const available = validTurnModel(model);
++  entry.modelLabel.hidden = !available;
++  entry.modelLabel.textContent = available ? chatSettingValueLabel("model", model) : "";
++  entry.modelLabel.title = available ? `Model used for this turn: ${model}` : "";
+ }
+ 
+ function renderMessageTimestamp(entry, time) {
+@@ -4245,36 +4308,67 @@
+       upsertActivity(itemId, "plan", item.text || "", false, threadId, turnId, false, messageTime);
+       break;
+     case "reasoning": {
+-      const summary = reasoningText(item.summary);
++      const summary = threadActivityDomain.reasoningSummaryPresentation(item.summary);
+       if (summary) {
+-        upsertActivity(itemId, "reasoning summary", summary, false, threadId, turnId, false, messageTime);
++        upsertMessage(itemId, "agent", summary.text, false, threadId, turnId, null, null, messageTime);
++      }
++      break;
++    }
++    case "collabAgentToolCall":
++    case "subAgentActivity": {
++      const presentation = threadActivityDomain.threadActivityPresentation(item, (targetId) => {
++        const target = [...state.threads, ...threadSubagentsWidget.threads()]
++          .find((thread) => thread.id === targetId);
++        return threadTitleDomain.threadDisplayTitle(target);
++      });
++      if (presentation) {
++        const activity = upsertToolActivity(itemId, presentation.text, "", false, threadId, turnId, messageTime);
++        activity.classList.add("collab-activity");
++        activity.open = true;
++        const candidates = [...state.threads, ...threadSubagentsWidget.threads()];
++        const confirmedTargets = presentation.targetIds.map((targetId) =>
++          threadActivityDomain.confirmedSubagentTarget(targetId, threadId, candidates));
++        threadActivityDOM.appendConfirmedTargets({
++          activity,
++          action: presentation.action,
++          targets: presentation.targetIds.map((id, index) => ({
++            id: confirmedTargets[index]?.id || "",
++            name: threadTitleDomain.threadDisplayTitle(candidates.find((thread) => thread.id === id)) || "Subagente",
++          })),
++          document,
++          onOpen: (targetId) => { void openThread(targetId); },
++        });
+       }
+       break;
+     }
+     case "commandExecution": {
+-      const status = completed ? item.status : `${item.status || "running"}…`;
+-      upsertToolActivity(
++      const presentation = threadActivityDomain.commandPresentation(item);
++      const activity = upsertToolActivity(
+         itemId,
+-        `$ ${item.command} · ${status}`,
+-        item.aggregatedOutput || "",
++        presentation.title,
++        presentation.details,
+         false,
+         threadId,
+         turnId,
+         messageTime,
+       );
++      threadActivityDOM.renderCompactTool(activity, { kind: "command", ...presentation }, document);
+       break;
+     }
+-    case "fileChange":
+-      upsertToolActivity(
++    case "fileChange": {
++      const presentation = threadActivityDomain.fileChangesPresentation(item);
++      const activity = upsertToolActivity(
+         itemId,
+-        `files · ${item.status || "pending"}`,
++        `Edited ${presentation.files.length} file${presentation.files.length === 1 ? "" : "s"}`,
+         fileChangeText(item),
+         false,
+         threadId,
+         turnId,
+         messageTime,
+       );
++      threadActivityDOM.renderCompactTool(activity, { kind: "files", ...presentation }, document);
+       break;
++    }
+     case "mcpToolCall":
+       upsertToolActivity(
+         itemId,
+@@ -4603,6 +4697,7 @@
+ function renderCachedThread(entry) {
+   const thread = entry.thread;
+   ui.title.textContent = threadLabel(thread);
++  threadTitleWidget.resolve(thread.id, threadTitleDomain.threadDisplayTitle(thread));
+   renderWorkingFolder();
+   renderThreadHistory(thread);
+   if (!entry.followPresent) {
+@@ -4757,8 +4852,7 @@
+ }
+ 
+ function threadHref(threadId) {
+-  const params = new URLSearchParams({ [THREAD_QUERY_PARAM]: String(threadId) });
+-  return `/?${params.toString()}`;
++  return threadNavigationDomain.threadPath(threadId);
+ }
+ 
+ function replaceThreadLocation(threadId) {
+@@ -4779,6 +4873,9 @@
+     && !event.shiftKey;
+ }
+ 
++// Sincroniza la vista cuando otra pestaña modifica sus carpetas.
++document.addEventListener("workspace-visibility-changed", () => renderThreads(state.threads));
++document.addEventListener("subagents-changed", () => renderThreads(state.threads));
+ function renderThreads(threads, reconcileActivity = false) {
+   const sortedThreads = sortThreadsByActivity(threads);
+   for (const thread of sortedThreads) {
+@@ -4795,20 +4892,186 @@
+     }
+   }
+   const pendingQuestions = new Set(sortedThreads.filter(threadHasPendingQuestions).map((thread) => thread.id));
++  for (const thread of sortedThreads) {
++    const status = state.liveThreadStatuses.get(thread.id) || thread.status;
++    if (status?.type === "active" && status.activeFlags?.includes("waitingOnApproval")) {
++      pendingQuestions.add(thread.id);
++    }
++  }
++  const agentObservations = sortedThreads.map((thread) => ({
++    id: thread.id,
++    title: threadLabel(thread),
++    status: state.liveThreadStatuses.get(thread.id) || thread.status,
++    active: (state.liveThreadStatuses.get(thread.id) || thread.status)?.type === "active"
++      || state.activeTurns.has(thread.id) || state.submittingThreads.has(thread.id),
++    pending: pendingQuestions.has(thread.id),
++    unread: agentStatusToasts.isUnread(thread.id),
++      parentThreadId: thread.parentThreadId || null,
++  })).concat(threadSubagentsWidget.threads().map((thread) => {
++    const status = state.liveThreadStatuses.get(thread.id) || thread.status;
++    return {
++      id: thread.id,
++      title: thread.name || thread.agentNickname || "Subagente",
++      status,
++      parentThreadId: thread.parentThreadId || null,
++      active: status?.type === "active" || state.activeTurns.has(thread.id)
++        || state.submittingThreads.has(thread.id),
++      pending: status?.type === "active" && status.activeFlags?.some((flag) =>
++        flag === "waitingOnUserInput" || flag === "waitingOnApproval"),
++      unread: agentStatusToasts.isUnread(thread.id),
++    };
++  }));
++  agentStatusToasts.observe(agentObservations, {
++    visibleThreadId: state.threadId,
++    visible: document.visibilityState === "visible" && !state.searchOpen,
++  });
++  threadStatusWidget.updateOverview(agentObservations);
+   sortedThreads.sort((left, right) => (
+     Number(pendingQuestions.has(right.id)) - Number(pendingQuestions.has(left.id))
+     || Number(state.pinnedThreads.has(right.id)) - Number(state.pinnedThreads.has(left.id))
+   ));
+   state.threads = sortedThreads;
++  const selectedThread = sortedThreads.find((thread) => thread.id === state.threadId);
++  const selectedStatus = selectedThread
++    ? state.liveThreadStatuses.get(selectedThread.id) || selectedThread.status : undefined;
++  const selectedActive = selectedStatus?.type === "active"
++    || state.activeTurns.has(state.threadId) || state.submittingThreads.has(state.threadId);
++  threadStatusWidget.update(selectedStatus, {
++    active: selectedActive,
++    pending: selectedThread ? pendingQuestions.has(selectedThread.id) : false,
++  });
+   const focused = ui.threads.contains(document.activeElement) ? document.activeElement : null;
+   const nextNodes = new Map();
+-  for (const thread of sortedThreads) {
++  // Reutilizar los nodos originales mantiene la navegación y los controles.
++  ui.threads.querySelectorAll('.workspace-group-header, .status-group-heading')
++    .forEach((node) => node.remove());
++  const workspaceGroups = workspaceGrouping.groupByWorkspace(sortedThreads);
++  const groupLabels = workspaceGrouping.workspaceLabels(workspaceGroups.map((group) => group.path));
++  const stateForThread = (thread) => {
++    const status = state.liveThreadStatuses.get(thread.id) || thread.status;
++    const active = status?.type === "active" || state.activeTurns.has(thread.id)
++      || state.submittingThreads.has(thread.id);
++    const pending = pendingQuestions.has(thread.id);
++    const unread = agentStatusToasts.isUnread(thread.id);
++    return { status, active, pending, unread,
++      info: threadStatusDomain.threadStatusInfo(status, { active, pending }) };
++  };
++  const shouldHideNotLoaded = (thread) => {
++    const current = stateForThread(thread);
++    return workspaceGrouping.shouldHideUnloadedThread({ ...thread, status: current.status }, {
++      selectedThreadId: state.threadId, active: current.active,
++      pending: current.pending, unread: current.unread,
++    });
++  };
++  const createWorkspaceEntry = (group) => {
++    const available = group.threads.filter((thread) => !shouldHideNotLoaded(thread));
++    const notLoaded = group.threads.filter(shouldHideNotLoaded);
++    return { kind: "workspace", path: group.path, threads: group.threads,
++      displayThreads: [...available, ...notLoaded], notLoadedCount: notLoaded.length };
++  };
++  const viewEntries = [];
++  if (threadStatusWidget.viewMode() === "status") {
++    const statusGroups = threadStatusDomain.groupThreadsByStatus(sortedThreads.map((thread) => {
++      const current = stateForThread(thread);
++      return { thread, status: current.status, active: current.active, pending: current.pending };
++    }));
++    for (const statusGroup of statusGroups) {
++      viewEntries.push({ kind: "status", ...statusGroup });
++      for (const group of workspaceGrouping.groupByWorkspace(statusGroup.threads)) {
++        viewEntries.push(createWorkspaceEntry(group));
++      }
++    }
++  } else {
++    for (const group of workspaceGroups) viewEntries.push(createWorkspaceEntry(group));
++  }
++  let currentWorkspace = null;
++  for (const entry of viewEntries) {
++    if (entry.kind === "status") {
++      const statusHeading = document.createElement("div");
++      statusHeading.className = `status-group-heading status-${entry.key}`;
++      statusHeading.setAttribute("role", "heading");
++      statusHeading.setAttribute("aria-level", "3");
++      statusHeading.textContent = `${entry.label} · ${entry.threads.length}`;
++      ui.threads.append(statusHeading);
++      currentWorkspace = null;
++      continue;
++    }
++    const group = entry;
++    const path = group.path;
++    if (path !== currentWorkspace) {
++      const header = document.createElement("div");
++      header.className = "workspace-group-header";
++      const heading = document.createElement("button");
++      heading.type = "button";
++      heading.className = "workspace-group-heading";
++      heading.dataset.workspace = path;
++      const summary = workspaceGrouping.summarizeWorkspace(group.threads,
++        (item) => stateForThread(item).active, (item) => pendingQuestions.has(item.id));
++      const label = document.createElement("span");
++      label.textContent = groupLabels.get(path);
++      heading.append(label);
++      if (summary.active || summary.pending) {
++        const badge = document.createElement("span");
++        badge.className = "workspace-group-badge";
++        const descriptions = [];
++        if (summary.active) descriptions.push(`${summary.active} en curso`);
++        if (summary.pending) descriptions.push(`${summary.pending} con preguntas`);
++        badge.textContent = descriptions.join(" · ");
++        heading.append(badge);
++      }
++      heading.title = path;
++      heading.setAttribute("aria-expanded", String(!workspaceVisibility.isCollapsed(path)));
++      heading.addEventListener("click", () => {
++        workspaceVisibility.toggle(path);
++        renderThreads(state.threads);
++        [...ui.threads.querySelectorAll('.workspace-group-heading')]
++          .find((button) => button.dataset.workspace === path)?.focus();
++      });
++      const notLoadedToggle = document.createElement("button");
++      notLoadedToggle.type = "button";
++      notLoadedToggle.className = "workspace-unloaded-toggle";
++      notLoadedToggle.dataset.workspace = path;
++      notLoadedToggle.textContent = "⋯";
++      notLoadedToggle.disabled = group.notLoadedCount === 0;
++      notLoadedToggle.setAttribute("aria-expanded", String(
++        group.notLoadedCount > 0 && notLoadedVisibility.isExpanded(path)));
++      notLoadedToggle.setAttribute("aria-label", group.notLoadedCount
++        ? `${notLoadedVisibility.isExpanded(path) ? "Ocultar" : "Mostrar"} ${group.notLoadedCount} conversaciones no cargadas en ${groupLabels.get(path)}`
++        : `No hay conversaciones no cargadas en ${groupLabels.get(path)}`);
++      notLoadedToggle.title = notLoadedToggle.getAttribute("aria-label");
++      notLoadedToggle.addEventListener("click", () => {
++        notLoadedVisibility.toggle(path);
++        renderThreads(state.threads);
++        [...ui.threads.querySelectorAll('.workspace-unloaded-toggle')]
++          .find((button) => button.dataset.workspace === path)?.focus();
++      });
++      header.append(heading, notLoadedToggle);
++      ui.threads.append(header);
++      currentWorkspace = path;
++    }
++    for (const thread of group.displayThreads) {
+     const status = state.liveThreadStatuses.get(thread.id) || thread.status;
+     const running = status?.type === "active"
+       || state.activeTurns.has(thread.id)
+       || state.submittingThreads.has(thread.id);
+     const item = state.threadNodes.get(thread.id) || createThreadRow(thread.id);
+     const { row, link, title, meta, pin, question } = item;
++    const threadActive = running;
++    const threadPending = pendingQuestions.has(thread.id);
++    const threadUnread = agentStatusToasts.isUnread(thread.id);
++    const mustRemainVisible = thread.id === state.threadId || threadActive || threadPending || threadUnread;
++    row.hidden = workspaceVisibility.isCollapsed(path)
++      || (!mustRemainVisible && shouldHideNotLoaded(thread) && !notLoadedVisibility.isExpanded(path));
++    let unread = link.querySelector(".thread-unread-badge");
++    if (!unread) {
++      unread = document.createElement("span");
++      unread.className = "thread-unread-badge";
++      unread.textContent = "●";
++      unread.setAttribute("role", "img");
++      unread.setAttribute("aria-label", "Resultado nuevo sin leer");
++      link.querySelector(".thread-heading").append(unread);
++    }
++    unread.hidden = !agentStatusToasts.isUnread(thread.id);
+     question.hidden = !pendingQuestions.has(thread.id);
+     const pinned = state.pinnedThreads.has(thread.id);
+     row.classList.toggle("pinned", pinned);
+@@ -4832,6 +5095,9 @@
+     pin.title = pinLabel;
+     nextNodes.set(thread.id, item);
+     ui.threads.append(row);
++    const subagentPanel = threadSubagentsWidget.panelFor(thread.id);
++    if (subagentPanel) ui.threads.append(subagentPanel);
++    }
+   }
+   for (const [threadId, item] of state.threadNodes) {
+     if (!nextNodes.has(threadId)) item.row.remove();
+@@ -4970,8 +5236,15 @@
+   if (!state.ready && !state.threadListHttp) return;
+   saveCurrentThreadView();
+   saveComposerDraft();
++  threadNavigationDomain.saveDraftAttachments(state.composerAttachmentDrafts, state.composerKey, state.attachments);
+   const selectionId = ++state.selectionId;
+   state.threadId = threadId;
++    contextWidget.select(threadId);
++    agentStatusToasts.read(threadId);
++    skillPicker.refresh();
++    queueWidget?.select(threadId);
++    threadTitleWidget.select(threadId, threadTitleDomain.threadDisplayTitle(cachedThread(threadId, false)?.thread || state.threads.find((thread) => thread.id === threadId)));
++    threadSubagentsWidget.select(threadId, cachedThread(threadId, false)?.thread || state.threads.find((thread) => thread.id === threadId));
+   state.composerKey = threadComposerKey(threadId, selectionId);
+   restoreComposerDraft();
+   replaceThreadLocation(threadId);
+@@ -5121,6 +5394,12 @@
+   setSearchOpen(false, false);
+   state.selectionId += 1;
+   state.threadId = null;
++    contextWidget.select(null);
++    agentStatusToasts.read(null);
++    skillPicker.refresh();
++    queueWidget?.select(null);
++    threadTitleWidget.select(null, null);
++    threadSubagentsWidget.select(null, cachedThread(null, false)?.thread || state.threads.find((thread) => thread.id === null));
+   state.composerKey = threadComposerKey(null, state.selectionId);
+   restoreComposerDraft();
+   replaceThreadLocation(null);
+@@ -5166,6 +5445,7 @@
+ 
+ async function submitPrompt(event) {
+   event.preventDefault();
++  if (threadSubagentsWidget.isReadOnly()) return;
+   const draftText = ui.prompt.value;
+   const text = draftText.trim();
+   const attachments = [...state.attachments];
+@@ -5175,7 +5455,14 @@
+     || state.interruptingTurns.has(selectedTurnId())) return;
+   const inputRequest = selectedInputRequest();
+   if (inputRequest) {
+-    submitUserInput(inputRequest, text);
++    notice("Responde la pregunta en su tarjeta. El borrador del escritor se conservará.");
++    return;
++    return;
++  }
++  if (queueWidget?.mode() === "queue" && !selectedInputRequest()) {
++    await queueWidget.enqueue({ threadId: state.threadId, input, draftText,
++      composerKey: state.composerKey, attachments });
++    updateControls();
+     return;
+   }
+   if (selectedThreadBusy()) {
+@@ -5249,6 +5536,12 @@
+         && state.composerKey === submissionComposerKey
+       ) {
+         state.threadId = targetThreadId;
++    contextWidget.select(targetThreadId);
++    agentStatusToasts.read(targetThreadId);
++    skillPicker.refresh();
++    queueWidget?.select(targetThreadId);
++    threadTitleWidget.select(targetThreadId, threadTitleDomain.threadDisplayTitle(cachedThread(targetThreadId, false)?.thread || state.threads.find((thread) => thread.id === targetThreadId)));
++    threadSubagentsWidget.select(targetThreadId, cachedThread(targetThreadId, false)?.thread || state.threads.find((thread) => thread.id === targetThreadId));
+         state.composerKey = targetComposerKey;
+         ui.title.textContent = threadLabel(started.thread);
+         replaceThreadLocation(targetThreadId);
+@@ -5590,9 +5883,9 @@
+   renderInputMessage(request, "agent", `${progress}${inputQuestionText(question)}`);
+ }
+ 
+-function submitUserInput(request, text) {
++function submitUserInput(request, text, preserveComposerDraft = false) {
+   if (!text || request.requestDisconnected || !state.ready
+-    || state.requestCards.get(String(request.requestId)) !== request) return;
++    || state.requestCards.get(String(request.requestId)) !== request) return false;
+   const questions = request.requestParams.questions || [];
+   const question = questions[request.inputIndex];
+   if (!question) return;
+@@ -5601,16 +5894,19 @@
+   try {
+     if (complete) respond(request.requestId, { answers });
+   } catch (error) {
+-    notice(`${error.message}. Your answer is still in the text box; it has not been sent again.`);
+-    return;
++    notice(preserveComposerDraft
++      ? `${error.message}. The selected answer is still available; nothing was sent again.`
++      : `${error.message}. Your answer is still in the text box; it has not been sent again.`);
++    return false;
+   }
+   renderInputMessage(request, "user", question.isSecret ? "[Private answer sent]" : text);
+   request.inputAnswers = answers;
+   request.inputIndex += 1;
+-  clearComposerDraft(state.composerKey);
++  if (!preserveComposerDraft) clearComposerDraft(state.composerKey);
+   notice("");
+   if (complete) removeRequest(request.requestId);
+   else updateControls();
++  return true;
+ }
+ 
+ function unsupportedRequest(message) {
+@@ -5699,6 +5995,10 @@
+       approvalRequest(message, "file");
+       break;
+     case "item/tool/requestUserInput":
++      if (state.ready && params.threadId) {
++        void soundNotifications?.notify({ kind: "question", threadId: params.threadId,
++          eventId: String(message.id), isNew: true });
++      }
+       userInputRequest(message);
+       break;
+     default:
+@@ -5706,11 +6006,114 @@
+   }
+ }
+ 
++let skillPicker = null;
++let queueWidget = null;
++let questionsWidget = null;
++let soundNotifications = null;
++let asyncQuestionsWidget = null;
++
+ async function boot() {
++  asyncQuestionsWidget = createAsyncQuestionsWidget({
++    onPrepare: ({ context, draft }) => {
++      if (!state.ready || threadSubagentsWidget.isReadOnly() || state.threadId !== context.threadId
++        || selectedTurnId() !== context.turnId) return false;
++      const pending = pendingAsyncQuestions(context.threadId).some((item) => (
++        String(item.id) === String(context.itemId) && Boolean(item.questions?.[context.index])
++      ));
++      if (!pending) return false;
++      ui.prompt.value = globalThis.CodexQuestions.appendAsyncResponseDraft(ui.prompt.value, draft);
++      handlePromptInput();
++      ui.prompt.focus({ preventScroll: true });
++      ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);
++      notice("Respuesta preparada en el escritor; revísala antes de enviar.");
++      return true;
++    },
++  });
++  let soundStorage = null;
++  try { soundStorage = window.localStorage; } catch (_) { /* El sonido opera solo en esta pestaña. */ }
++  soundNotifications = createSoundNotifications({
++    Audio: window.Audio,
++    storage: soundStorage,
++    locks: navigator.locks,
++    completionFile: "/codex-web/assets/notification-beep.ogg",
++    questionFile: "/codex-web/assets/question-beep.ogg",
++    onError: () => {
++      console.warn("No se pudo reproducir el aviso sonoro; los avisos visuales siguen activos.");
++      const soundStatus = document.getElementById("sound-notifications-status");
++      if (soundStatus) soundStatus.textContent = "El navegador bloqueó el audio. Vuelve a activar los sonidos.";
++    },
++  });
++  const soundToggle = document.getElementById("sound-notifications-toggle");
++  const soundStatus = document.getElementById("sound-notifications-status");
++  soundToggle?.addEventListener("click", async () => {
++    if (soundNotifications.isEnabled()) {
++      soundNotifications.disable();
++      soundToggle.textContent = "Activar sonidos";
++      soundToggle.setAttribute("aria-pressed", "false");
++      soundStatus.textContent = "Sonidos desactivados.";
++      return;
++    }
++    // unlock inicia ambas preparaciones dentro de este gesto, antes de esperar la carga.
++    const activation = soundNotifications.unlock();
++    soundToggle.disabled = true;
++    await activation;
++    soundToggle.disabled = false;
++    soundToggle.textContent = "Desactivar sonidos";
++    soundToggle.setAttribute("aria-pressed", "true");
++    soundStatus.textContent = "Sonidos activados para esta página.";
++  });
++  agentStatusToasts.setNavigate((threadId) => { void openThread(threadId); });
++  threadSubagentsWidget.configure({
++    listPage: (parentThreadId, cursor) => rpc("thread/list", {
++      parentThreadId,
++      limit: 50,
++      sourceKinds: ["subAgent", "subAgentReview", "subAgentCompact", "subAgentThreadSpawn", "subAgentOther"],
++      sortKey: "recency_at",
++      sortDirection: "desc",
++      ...(cursor ? { cursor } : {}),
++    }),
++    navigate: (threadId) => { void openThread(threadId); },
++    read: (threadId) => agentStatusToasts.read(threadId),
++    isUnread: (threadId) => agentStatusToasts.isUnread(threadId),
++    unreadChildren: (parentThreadId) => agentStatusToasts.unreadChildren(parentThreadId),
++  });
++  threadStatusWidget.onViewChanged(() => renderThreads(state.threads));
++  skillPicker = createSkillPicker({
++    listSkills: (cwd) => rpc("skills/list", { cwds: [cwd], forceReload: true }),
++    getCwd: currentWorkingFolder,
++    prompt: ui.prompt,
++    cwdInput: ui.cwd,
++  });
++  skillPicker.mount(ui.composer.querySelector(".composer-tools"));
++  queueWidget = createQueueWidget({
++    rpc,
++    getThreadId: () => state.threadId,
++    isReadOnly: () => threadSubagentsWidget.isReadOnly(),
++    isReady: () => state.ready,
++    getDraft: () => ui.prompt.value,
++    clearDraft: (key) => clearComposerDraft(key),
++    getAttachments: () => state.attachments,
++    clearAttachments: () => { state.attachments = []; renderAttachments(); },
++    showNotice: notice,
++  });
++  queueWidget.select(state.threadId);
++  questionsWidget = createQuestionsWidget({
++    root: document.getElementById("structured-question"),
++    onAnswer: (request, text) => submitUserInput(request, text, true),
++  });
+   loadUsageLimitWarning();
+-  const requestedThreadId = threadIdFromSearch(globalThis.location?.search || "");
++  const requestedThreadId = threadNavigationDomain.threadIdFromLocation(
++    globalThis.location?.pathname || "/", globalThis.location?.search || "",
++  );
+   if (requestedThreadId) {
++    replaceThreadLocation(requestedThreadId);
+     state.threadId = requestedThreadId;
++    contextWidget.select(requestedThreadId);
++    agentStatusToasts.read(requestedThreadId);
++    skillPicker.refresh();
++    queueWidget?.select(requestedThreadId);
++    threadTitleWidget.select(requestedThreadId, threadTitleDomain.threadDisplayTitle(cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId)));
++    threadSubagentsWidget.select(requestedThreadId, cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId));
+     state.composerKey = threadComposerKey(requestedThreadId);
+     restoreComposerDraft();
+   }
+@@ -5901,11 +6304,10 @@
+   globalThis.CodexTheme?.subscribe(renderThemeControl);
+   ui.preferencesToggle.addEventListener("click", () => setPreferencesOpen(true));
+   ui.preferencesClose.addEventListener("click", () => setPreferencesOpen(false));
+-  for (const button of [ui.themeSystem, ui.themeLight, ui.themeDark]) {
+-    button.addEventListener("click", () => {
+-      globalThis.CodexTheme?.setPreference(button.dataset.themePreference);
+-    });
+-  }
++  document.querySelector(".theme-options")?.addEventListener("click", (event) => {
++    const button = event.target.closest("[data-theme-preference]");
++    if (button) globalThis.CodexTheme?.setPreference(button.dataset.themePreference);
++  });
+   ui.preferencesDialog.addEventListener("close", () => {
+     if (ui.preferencesToggle.getAttribute("aria-expanded") === "true") {
+       ui.preferencesToggle.setAttribute("aria-expanded", "false");

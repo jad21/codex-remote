@@ -1,0 +1,4 @@
+interface:
+  display_name: "Arquitectura Go"
+  short_description: "Organización de paquetes Go por dominio y responsabilidad"
+  default_prompt: "Aplica arquitectura Go: evalúa dominio, subdominios, capas, contratos y límites de paquetes antes de implementar o refactorizar."
