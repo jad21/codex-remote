@@ -90,7 +90,7 @@ func fakeAppServer(w http.ResponseWriter, r *http.Request) {
 		if request.Method == "thread/list" {
 			result = json.RawMessage(`{"data":[{"id":"thread-fixture","name":"Browser fixture","cwd":"/workspace","createdAt":1767225600,"updatedAt":1767225600,"recencyAt":1767225600,"status":{"type":"active","activeFlags":["waitingOnUserInput"]}}],"nextCursor":null}`)
 		} else if request.Method == "thread/read" || request.Method == "thread/resume" {
-			result = json.RawMessage(`{"thread":{"id":"thread-fixture","name":"Browser fixture","createdAt":1767225600,"turns":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]},{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]}]}]}]}}`)
+			result = json.RawMessage(`{"thread":{"id":"thread-fixture","name":"Browser fixture","createdAt":1767225600,"turns":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]},{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]},{"id":"question-fixture-2","title":"Second fixture question","question":"When should it happen?"}]}]}]}}`)
 		} else if request.Method == "thread/turns/list" {
 			result = json.RawMessage(`{"data":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[]}],"nextCursor":null}`)
 		} else if request.Method == "thread/items/list" {
@@ -101,7 +101,7 @@ func fakeAppServer(w http.ResponseWriter, r *http.Request) {
 			if parameters.Cursor != nil && *parameters.Cursor == "item-page-2" {
 				result = json.RawMessage(`{"data":[{"turnId":"turn-fixture","item":{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]}}],"nextCursor":null}`)
 			} else {
-				result = json.RawMessage(`{"data":[{"turnId":"turn-fixture","item":{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]}]}}],"nextCursor":"item-page-2"}`)
+				result = json.RawMessage(`{"data":[{"turnId":"turn-fixture","item":{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]},{"id":"question-fixture-2","title":"Second fixture question","question":"When should it happen?"}]}}],"nextCursor":"item-page-2"}`)
 			}
 		} else if request.Method == "model/list" {
 			result = json.RawMessage(`{"data":[{"model":"gpt-6-astra"}],"nextCursor":null}`)

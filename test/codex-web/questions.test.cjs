@@ -93,7 +93,53 @@ test('appends a prepared answer without altering existing writer text', () => {
   // Flujo: borrador anterior + acción explícita → texto original intacto + separador revisable.
   const oldDraft = 'Conserva esta nota\n';
   const prepared = 'Destino\nRespuesta seleccionada: Remoto';
-  assert.equal(appendAsyncResponseDraft(oldDraft, prepared), `${oldDraft}\n---\n${prepared}`);
-  assert.equal(appendAsyncResponseDraft('', prepared), prepared);
-  assert.equal(appendAsyncResponseDraft(`${oldDraft}\n---\n${prepared}`, prepared), `${oldDraft}\n---\n${prepared}`);
+  const addedQuestions = new Map();
+  assert.equal(appendAsyncResponseDraft(oldDraft, prepared, 'thread/turn/item/0', addedQuestions), `${oldDraft}\n---\n${prepared}`);
+  assert.equal(appendAsyncResponseDraft(`${oldDraft}\n---\n${prepared}`, prepared, 'thread/turn/item/0', addedQuestions), `${oldDraft}\n---\n${prepared}`);
+  assert.equal(appendAsyncResponseDraft('', prepared, 'thread/turn/item/1', new Map()), prepared);
+});
+
+test('preserves manual edits between different prepared question answers', () => {
+  // Objetivo: añadir respuestas sucesivas al texto vigente del escritor, incluidas ediciones intermedias.
+  // ```mermaid
+  // flowchart LR
+  //   M[nota manual] --> Q1[preparar respuesta 1]
+  //   Q1 --> E[edición manual]
+  //   E --> Q2[preparar respuesta 2]
+  //   Q2 --> D[todo el texto intacto]
+  // ```
+  const keys = new Map();
+  const firstAnswer = 'Primera pregunta\nRespuesta: A';
+  const secondAnswer = 'Segunda pregunta\nRespuesta: B';
+  const firstDraft = appendAsyncResponseDraft('Nota inicial', firstAnswer, 't/turn/item/0', keys);
+  const editedDraft = `${firstDraft}\nAñadido manualmente entre respuestas`;
+  const finalDraft = appendAsyncResponseDraft(editedDraft, secondAnswer, 't/turn/item/1', keys);
+  assert.equal(finalDraft, `${editedDraft}\n---\n${secondAnswer}`);
+  const afterDelete = appendAsyncResponseDraft('Nota editada; quité la respuesta 1', firstAnswer, 't/turn/item/0', keys);
+  assert.equal(afterDelete, `Nota editada; quité la respuesta 1\n---\n${firstAnswer}`);
+  assert.equal(appendAsyncResponseDraft('', firstAnswer, 't/turn/item/0', keys), firstAnswer,
+    'clearing the writer must not keep a stale duplicate guard');
+});
+
+test('keeps identical answers from different questions as separate writer blocks', () => {
+  // Objetivo: no confundir dos preguntas con respuestas iguales con una repetición accidental.
+  // ```mermaid
+  // flowchart LR
+  //   Q1[Pregunta 1] --> K1[identidad 1]
+  //   Q2[Pregunta 2] --> K2[identidad 2]
+  //   K1/K2 --> A[misma respuesta]
+  //   A --> D[dos bloques; repetir K2 no duplica]
+  // ```
+  const answer = 'Pregunta: ¿Confirmas?\nRespuesta: Sí';
+  const addedQuestions = new Map();
+  const manualDraft = 'Nota escrita por el usuario';
+  const first = appendAsyncResponseDraft(manualDraft, answer, 'thread/turn/item/1', addedQuestions);
+  const second = appendAsyncResponseDraft(first, answer, 'thread/turn/item/2', addedQuestions);
+  assert.equal(second, `${manualDraft}\n---\n${answer}\n---\n${answer}`);
+  assert.equal(appendAsyncResponseDraft(second, answer, 'thread/turn/item/2', addedQuestions), second);
+  for (let index = 3; index < 132; index += 1) {
+    appendAsyncResponseDraft('', `Respuesta ${index}`, `thread/turn/item/${index}`, addedQuestions);
+  }
+  assert.equal(addedQuestions.size, 128, 'per-turn duplicate tracking remains bounded');
+  assert.throws(() => appendAsyncResponseDraft(second, answer, '', addedQuestions), /question key/);
 });

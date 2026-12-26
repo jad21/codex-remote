@@ -121,12 +121,35 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     } catch (error) {
       throw new Error(`${error.message}; before=${JSON.stringify(appStateBeforeOpen)}; after=${JSON.stringify(appStateAfterOpen)}; messages=${await page.locator('#messages').innerText()}; pageErrors=${pageErrors.join(' | ')}; consoleErrors=${consoleErrors.join(' | ')}; failedResponses=${failedResponses.join(' | ')}; sockets=${socketDiagnostics.join(' | ')}`);
     }
-    const question = page.locator('#pending-questions-list .pending-question').filter({ hasText: 'Fixture question' });
+    const question = page.locator('#pending-questions-list .pending-question').filter({ hasText: 'Fixture question' }).first();
     try { await question.waitFor({ state: 'visible', timeout: 15000 }); }
     catch (error) {
       throw new Error(`${error.message}; pendingQuestions=${await page.locator('#pending-questions').innerText()}; threadStatus=${JSON.stringify(await page.evaluate(() => eval('({active: [...state.activeTurns], turns: state.threadCache.get(state.threadId)?.thread.turns})')))}; sockets=${socketDiagnostics.join(' | ')}`);
     }
     assert.equal(await page.locator('#pending-questions').isVisible(), true, `unanswered question is rendered at ${width}px`);
+    const questionCards = page.locator('#pending-questions-list .pending-question');
+    assert.equal(await questionCards.count(), 2, `both fixture questions remain visible at ${width}px`);
+    const firstQuestion = questionCards.nth(0);
+    const secondQuestion = questionCards.nth(1);
+    await page.locator('#prompt').fill('Nota manual del usuario');
+    await firstQuestion.getByRole('radio', { name: 'Yes' }).check();
+    await firstQuestion.getByRole('button', { name: 'Preparar respuesta' }).click();
+    await secondQuestion.getByRole('textbox', { name: 'Respuesta' }).fill('Tomorrow');
+    await secondQuestion.getByRole('button', { name: 'Preparar respuesta' }).click();
+    const accumulated = await page.locator('#prompt').inputValue();
+    assert.match(accumulated, /^Nota manual del usuario\n---\nFixture question\nRespuesta seleccionada: Yes\n---\nSecond fixture question\nWhen should it happen\?\nRespuesta: Tomorrow$/,
+      `different answers and manual text accumulate in the writer at ${width}px`);
+    const secondBlock = 'Second fixture question\nWhen should it happen?\nRespuesta: Tomorrow';
+    await page.locator('#prompt').fill(`Nota manual del usuario\n---\n${secondBlock}`);
+    const firstPrepareAgain = firstQuestion.getByRole('button', { name: 'Preparar respuesta' });
+    await firstPrepareAgain.waitFor({ state: 'visible' });
+    assert.equal(await firstPrepareAgain.isEnabled(), true, `removing one prepared block re-enables its question at ${width}px`);
+    await firstPrepareAgain.click();
+    const recovered = await page.locator('#prompt').inputValue();
+    assert.match(recovered, /Fixture question\nRespuesta seleccionada: Yes/);
+    assert.ok(recovered.includes(secondBlock), `second prepared block remains intact after recovery at ${width}px`);
+    assert.equal(socketDiagnostics.some((line) => /sent (?:turn\/start|turn\/steer)/.test(line)), false,
+      `preparing answers does not send a turn at ${width}px`);
     await page.locator('#prompt').fill('draft-survives-reconnect-fixture');
 
     if (width <= 760) await page.locator('#menu').click();

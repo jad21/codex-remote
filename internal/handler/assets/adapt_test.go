@@ -31,6 +31,12 @@ func TestPinnedAdaptationIncludesProtobufTransport(t *testing.T) {
 			t.Fatalf("adapted application missing %q", want)
 		}
 	}
+	for _, want := range []string{"preparedAsyncQuestionDrafts", "appendAsyncResponseDraft(", "key, turnDrafts.questions"} {
+		if !strings.Contains(handler.application, want) {
+			t.Fatalf("adapted application missing async question accumulation contract %q", want)
+		}
+	}
+
 }
 
 // Objetivo: detectar cualquier cambio upstream, incluso uno fuera de los anclajes editados.

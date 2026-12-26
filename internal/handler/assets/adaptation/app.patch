@@ -123,6 +123,9 @@
        });
      }
    }
+@@ -695,1 +738,2 @@
+   const shouldFollow = shouldFollowMessages();
++  asyncQuestionsWidget?.syncPending(questions.filter((question) => question.async).map((question) => question.key));
 @@ -719,12 +765,21 @@
      }
      if (entry.text !== question.text) {
@@ -197,6 +200,13 @@
    updateComposerAction();
  }
  
+@@ -1259,5 +1310,6 @@
+ function handlePromptInput() {
+   resetPromptHistoryNavigation();
+   saveComposerDraft();
++  asyncQuestionsWidget?.draftChanged(ui.prompt.value);
+   updateComposerAction();
+   if (state.followPresent) jumpToPresent();
 @@ -1434,7 +1489,10 @@
  
  function effectiveChatSettings(value = {}) {
@@ -827,17 +837,26 @@
 +let questionsWidget = null;
 +let soundNotifications = null;
 +let asyncQuestionsWidget = null;
++const preparedAsyncQuestionDrafts = new Map();
 +
  async function boot() {
 +  asyncQuestionsWidget = createAsyncQuestionsWidget({
-+    onPrepare: ({ context, draft }) => {
++    onPrepare: ({ key, context, draft }) => {
 +      if (!state.ready || threadSubagentsWidget.isReadOnly() || state.threadId !== context.threadId
 +        || selectedTurnId() !== context.turnId) return false;
 +      const pending = pendingAsyncQuestions(context.threadId).some((item) => (
 +        String(item.id) === String(context.itemId) && Boolean(item.questions?.[context.index])
 +      ));
 +      if (!pending) return false;
-+      ui.prompt.value = globalThis.CodexQuestions.appendAsyncResponseDraft(ui.prompt.value, draft);
++      let turnDrafts = preparedAsyncQuestionDrafts.get(context.threadId);
++      if (!turnDrafts || turnDrafts.turnId !== context.turnId) {
++        turnDrafts = { turnId: context.turnId, questions: new Map() };
++        preparedAsyncQuestionDrafts.set(context.threadId, turnDrafts);
++        while (preparedAsyncQuestionDrafts.size > 32) preparedAsyncQuestionDrafts.delete(preparedAsyncQuestionDrafts.keys().next().value);
++      }
++      ui.prompt.value = globalThis.CodexQuestions.appendAsyncResponseDraft(
++        ui.prompt.value, draft, key, turnDrafts.questions,
++      );
 +      handlePromptInput();
 +      ui.prompt.focus({ preventScroll: true });
 +      ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);

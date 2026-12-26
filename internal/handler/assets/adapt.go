@@ -17,7 +17,7 @@ var adaptationPatches embed.FS
 
 const (
 	upstreamAppSHA256  = "30999b8bed8e351fe772914affa8e89327da05380dc0b68feb3b9c6ed3645b46"
-	adaptedAppSHA256   = "6ef2ba8fb556932f18ff694965d1335280e63a3421ae46a48d32b2c496fbd846"
+	adaptedAppSHA256   = "0f633fe40c81707516745c1159ece7379263e0416a7293742dd634a3f41149e3"
 	upstreamHTMLSHA256 = "8bf361ceb2424a500ae5da95ebee150beec04f29dab1a5f8dc50306f1f67cfdd"
 	adaptedHTMLSHA256  = "3fec6fddd15bc268b105d1164cb9ad2d6899e7a4cdb9178b708ac5d4aae528d5"
 )

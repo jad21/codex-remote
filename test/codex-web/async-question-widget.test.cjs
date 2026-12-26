@@ -83,3 +83,69 @@ test('disables preparation for read-only child sessions and stale questions', ()
   button.fire('click');
   assert.equal(prepared, 0);
 });
+
+test('allows a prepared question to be prepared again after its writer block is removed', () => {
+  // Objetivo: habilitar de nuevo la pregunta cuando el usuario elimina su respuesta del borrador.
+  // ```mermaid
+  // flowchart LR
+  //   P[respuesta preparada] --> D[usuario la borra]
+  //   D --> R[tarjeta se habilita]
+  //   R --> P2[preparar de nuevo]
+  // ```
+  let preparations = 0;
+  const widget = global.createAsyncQuestionsWidget({ onPrepare: () => { preparations += 1; return true; } });
+  const root = new ElementStub('li');
+  widget.render(root, { question: '¿Qué necesitas?' }, 'thread/turn/item/0', {
+    ready: true, context: { threadId: 'thread', turnId: 'turn', itemId: 'item', index: 0 },
+  });
+  const answer = find(root, (item) => item.className === 'async-question-additional');
+  const prepare = find(root, (item) => item.className === 'async-question-prepare');
+  answer.value = 'Una explicación';
+  answer.fire('input');
+  prepare.fire('click');
+  assert.equal(prepare.disabled, true);
+  assert.equal(preparations, 1);
+  widget.draftChanged('Nota manual; borré la respuesta preparada');
+  assert.equal(prepare.disabled, false);
+  prepare.fire('click');
+  assert.equal(preparations, 2);
+});
+
+test('accumulates distinct answers with manual text and recovers a deleted answer', () => {
+  // Objetivo: probar el ciclo completo de dos tarjetas y el borrador vigente sin enviar.
+  // ```mermaid
+  // flowchart LR
+  //   M[texto manual] --> Q1[preparar respuesta 1]
+  //   Q1 --> Q2[preparar respuesta 2]
+  //   Q2 --> D[borrador acumulado]
+  //   D --> E[eliminar bloque 1]
+  //   E --> R[preparar bloque 1 otra vez]
+  // ```
+  const appended = new Map();
+  let writer = 'Nota manual';
+  const widget = global.createAsyncQuestionsWidget({
+    onPrepare: ({ key, draft }) => {
+      writer = global.CodexQuestions.appendAsyncResponseDraft(writer, draft, key, appended);
+      widget.draftChanged(writer);
+      return true;
+    },
+  });
+  const firstRoot = new ElementStub('li');
+  const secondRoot = new ElementStub('li');
+  widget.render(firstRoot, { question: 'Primera pregunta' }, 'thread/turn/item/0', { ready: true });
+  widget.render(secondRoot, { question: 'Segunda pregunta' }, 'thread/turn/item/1', { ready: true });
+  const firstAnswer = find(firstRoot, (item) => item.className === 'async-question-additional');
+  const secondAnswer = find(secondRoot, (item) => item.className === 'async-question-additional');
+  firstAnswer.value = 'A'; firstAnswer.fire('input');
+  find(firstRoot, (item) => item.className === 'async-question-prepare').fire('click');
+  secondAnswer.value = 'B'; secondAnswer.fire('input');
+  find(secondRoot, (item) => item.className === 'async-question-prepare').fire('click');
+  assert.match(writer, /^Nota manual\n---\nPrimera pregunta\nRespuesta: A\n---\nSegunda pregunta\nRespuesta: B$/);
+  writer = 'Nota manual\n---\nSegunda pregunta\nRespuesta: B';
+  widget.draftChanged(writer);
+  const firstPrepare = find(firstRoot, (item) => item.className === 'async-question-prepare');
+  assert.equal(firstPrepare.disabled, false);
+  firstPrepare.fire('click');
+  assert.match(writer, /Primera pregunta\nRespuesta: A/);
+  assert.match(writer, /Segunda pregunta\nRespuesta: B/);
+});

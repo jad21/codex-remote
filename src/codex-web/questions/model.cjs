@@ -80,13 +80,26 @@ function buildAsyncQuestionDraft(question, { choice, additionalText } = {}) {
   return lines.join('\n');
 }
 
-function appendAsyncResponseDraft(existingDraft, preparedAnswer) {
+function appendAsyncResponseDraft(existingDraft, preparedAnswer, questionKey, appendedQuestionDrafts) {
   if (typeof preparedAnswer !== 'string' || !preparedAnswer.trim()) {
     throw new TypeError('Invalid prepared asynchronous answer');
   }
+  if (typeof questionKey !== 'string' || !questionKey.trim() || !(appendedQuestionDrafts instanceof Map)) {
+    throw new TypeError('Invalid prepared question key');
+  }
   const current = typeof existingDraft === 'string' ? existingDraft : '';
-  if (current === preparedAnswer || current.endsWith(`\n---\n${preparedAnswer}`)) return current;
-  return current ? `${current}\n---\n${preparedAnswer}` : preparedAnswer;
+  // Identity—not text—distinguishes questions; inspect current blocks so deleting one permits preparing it again.
+  const previousAnswer = appendedQuestionDrafts.get(questionKey);
+  if (previousAnswer) {
+    const expectedOccurrences = [...appendedQuestionDrafts.values()].filter((answer) => answer === previousAnswer).length;
+    const actualOccurrences = current.split(previousAnswer).length - 1;
+    if (actualOccurrences >= expectedOccurrences) return current;
+    appendedQuestionDrafts.delete(questionKey);
+  }
+  const next = current ? `${current}\n---\n${preparedAnswer}` : preparedAnswer;
+  appendedQuestionDrafts.set(questionKey, preparedAnswer);
+  while (appendedQuestionDrafts.size > 128) appendedQuestionDrafts.delete(appendedQuestionDrafts.keys().next().value);
+  return next;
 }
 
 const questionsDomain = {

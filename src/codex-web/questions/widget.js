@@ -119,12 +119,13 @@
   // nunca como respuesta nativa directa al daemon ni como envío automático.
   globalThis.createAsyncQuestionsWidget = ({ onPrepare }) => {
     const rendered = new WeakMap();
+    const renderedByKey = new Map();
     function render(root, rawQuestion, key, { ready = false, readOnly = false, context = null } = {}) {
       const question = domain.normalizeAsyncQuestion(rawQuestion);
       const source = JSON.stringify(rawQuestion);
       const existing = rendered.get(root);
       if (existing?.key === key && existing.source === source) {
-        existing.prepare.disabled = existing.isPrepared() || !ready || readOnly || !existing.valid();
+        existing.prepare.disabled = existing.prepared || !ready || readOnly || !existing.valid();
         return;
       }
       root.replaceChildren();
@@ -153,13 +154,13 @@
       prepare.className = 'async-question-prepare';
       prepare.textContent = 'Preparar respuesta';
       prepare.disabled = true;
-      let prepared = false;
+      const record = { key, source, root, prepare, prepared: false, preparedDraft: '' };
       let valid = () => false;
       const update = () => {
         valid = () => question.options.length
           ? (selected === '__other__' ? Boolean(additional.value.trim()) : Boolean(selected || additional.value.trim()))
           : Boolean(additional.value.trim());
-        prepare.disabled = prepared || !ready || readOnly || !valid();
+        prepare.disabled = record.prepared || !ready || readOnly || !valid();
       };
       if (question.options.length) {
         for (const option of question.options) {
@@ -194,7 +195,8 @@
         try {
           const draft = domain.buildAsyncQuestionDraft(question, { choice: selected, additionalText: additional.value });
           if (onPrepare({ key, draft, question, context }) !== false) {
-            prepared = true;
+            record.prepared = true;
+            record.preparedDraft = draft;
             prepare.textContent = 'Respuesta preparada';
             update();
           }
@@ -202,9 +204,35 @@
       });
       fieldset.append(additional, prepare);
       root.append(fieldset);
-      rendered.set(root, { key, source, prepare, valid: () => valid(), isPrepared: () => prepared });
+      record.valid = () => valid();
+      record.update = update;
+      rendered.set(root, record);
+      renderedByKey.set(key, record);
       update();
     }
-    return { render };
+    function draftChanged(currentDraft) {
+      const text = typeof currentDraft === 'string' ? currentDraft : '';
+      const prepared = [...renderedByKey.values()].filter((entry) => entry.prepared && entry.preparedDraft);
+      for (const entry of prepared) {
+        const sameBlocks = prepared.filter((candidate) => candidate.preparedDraft === entry.preparedDraft).length;
+        const presentBlocks = text.split(entry.preparedDraft).length - 1;
+        if (presentBlocks < sameBlocks) {
+          entry.prepared = false;
+          entry.preparedDraft = '';
+          entry.prepare.textContent = 'Preparar respuesta';
+          entry.update();
+        }
+      }
+    }
+    function syncPending(keys) {
+      const current = new Set(keys);
+      for (const [key, entry] of renderedByKey) {
+        if (!current.has(key)) {
+          renderedByKey.delete(key);
+          if (rendered.get(entry.root) === entry) rendered.delete(entry.root);
+        }
+      }
+    }
+    return { render, draftChanged, syncPending };
   };
 })();
