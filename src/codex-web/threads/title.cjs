@@ -37,8 +37,64 @@ function threadDisplayTitle(thread) {
   return null;
 }
 
+// Normaliza el nombre editable sin restringir caracteres Unicode ni recortar el título confirmado.
+function normalizeThreadRename(name) {
+  if (typeof name !== 'string') return null;
+  const normalized = name.trim();
+  return normalized ? normalized : null;
+}
+
+// Solo permite escritura cuando el daemon confirmó una sesión principal conectada.
+function threadRenameEligibility(context = {}) {
+  return typeof context.threadId === 'string' && Boolean(context.threadId)
+    && context.isReadOnly === false && context.isReady === true;
+}
+
+// Liga la mutación al identificador actual para impedir enviar un borrador obsoleto.
+function threadRenameRequest(context = {}) {
+  const name = normalizeThreadRename(context.name);
+  if (!threadRenameEligibility(context) || context.threadId !== context.selectedThreadId || !name) return null;
+  return { threadId: context.threadId, name };
+}
+
+// Una respuesta o notificación solo confirma el título si sigue seleccionada la sesión original.
+function threadRenameResult({ requestThreadId, selectedThreadId, name } = {}) {
+  if (typeof requestThreadId !== 'string' || !requestThreadId || requestThreadId !== selectedThreadId) return null;
+  return normalizeThreadRename(name);
+}
+
+// Una lectura solo aplica si conserva la selección y no quedó detrás de una notificación nueva.
+function threadTitleReadResult({ requestThreadId, selectedThreadId, requestRevision, currentRevision, name } = {}) {
+  if (typeof requestThreadId !== 'string' || !requestThreadId || requestThreadId !== selectedThreadId
+    || !Number.isInteger(requestRevision) || requestRevision !== currentRevision) return null;
+  return normalizeThreadRename(name);
+}
+
+// A refresh target comes only from an explicitly completed successful tool item, never from its text.
+function completedTitleToolTarget(method, params) {
+  const item = params?.item;
+  if (method !== 'item/completed' || typeof params?.threadId !== 'string' || !params.threadId
+    || typeof params?.turnId !== 'string' || !params.turnId || typeof item?.id !== 'string' || !item.id
+    || item.type !== 'mcpToolCall' || item.server !== 'codex_tui' || item.tool !== 'set_thread_title'
+    || item.status !== 'completed' || item.error || item.result?.error || item.result?.isError === true
+    || item.result?.success === false) return null;
+  let argumentsValue = item.arguments;
+  if (typeof argumentsValue === 'string') {
+    try { argumentsValue = JSON.parse(argumentsValue); }
+    catch { return null; }
+  }
+  if (argumentsValue !== undefined && (argumentsValue === null || typeof argumentsValue !== 'object' || Array.isArray(argumentsValue))) return null;
+  const hasArgumentTarget = argumentsValue && Object.prototype.hasOwnProperty.call(argumentsValue, 'threadId');
+  const targetThreadId = hasArgumentTarget ? argumentsValue.threadId : params.threadId;
+  if (typeof targetThreadId !== 'string' || !targetThreadId.trim()) return null;
+  const threadId = targetThreadId.trim();
+  return { threadId, eventKey: `${threadId}:${params.turnId}:${item.id}` };
+}
+
 const threadTitleDomain = {
   normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle,
-  threadDisplayTitle,
+  threadDisplayTitle, normalizeThreadRename, threadRenameEligibility, threadRenameRequest, threadRenameResult,
+  threadTitleReadResult,
+  completedTitleToolTarget,
 };
 if (typeof module !== 'undefined') module.exports = threadTitleDomain;

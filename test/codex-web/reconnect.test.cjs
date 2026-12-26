@@ -13,6 +13,7 @@ test('reconnects after a dropped socket and restores the selected thread without
   const sockets = [];
   const timers = [];
   const actions = [];
+  const titleContextChanges = [];
   class FakeSocket {
     constructor(url) { this.url = url; this.listeners = {}; sockets.push(this); }
     addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -31,6 +32,7 @@ test('reconnects after a dropped socket and restores the selected thread without
     window: { clearTimeout() {}, setTimeout(fn, delay) { timers.push({ fn, delay }); return timers.length; } },
     setStatus() {}, updateControls() {}, notice() {}, refreshUsageLimits() {},
     queueWidget: { connectionChanged() {} }, threadSubagentsWidget: { connectionChanged() {} },
+    threadTitleWidget: { contextChanged() { titleContextChanges.push('changed'); } },
     accountControls: { connectionChanged() {} }, agentStatusToasts: { resetBaseline() {} },
     rpc: async (method) => { actions.push(method); return {}; }, notify: (method) => actions.push(method),
     loadPinnedThreads: async () => {}, refreshThreads: async () => {}, refreshThreadQuestions: async () => {},
@@ -49,6 +51,7 @@ test('reconnects after a dropped socket and restores the selected thread without
   assert.equal(state.ready, true);
   assert.equal(state.connectionGeneration, 2);
   assert.deepEqual(actions, ['initialize', 'initialized', 'read:synthetic-thread', 'initialize', 'initialized', 'read:synthetic-thread']);
+  assert.equal(titleContextChanges.length, 3, 'the title widget refreshes context on connect, disconnect, and reconnect');
   await sockets[0].emit('close');
   assert.equal(timers.length, 1, 'un cierre obsoleto no debe programar otra reconexión');
 });

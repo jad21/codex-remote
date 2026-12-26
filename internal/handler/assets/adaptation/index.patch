@@ -40,18 +40,16 @@
                <input id="file-input" type="file" multiple>
              </label>
 -            <button id="send" type="submit" disabled>Send</button>
-+            <div class="submission-control" role="group" aria-label="Enviar mensaje y seleccionar modo">
++            <div class="submission-control" role="group" aria-label="Enviar o encolar mensaje">
 +            <button id="send" type="submit" disabled aria-label="Send" title="Start a new turn">
 +              <svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9"></path></svg>
 +              <svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg>
 +              <span class="sr-only send-label">Send</span>
 +            </button>
-+            <label class="submission-mode-label" for="submission-mode"><span class="sr-only">Modo de envío</span>
-+              <select id="submission-mode" aria-label="Modo de envío">
-+                <option value="now">Ahora</option>
-+                <option value="queue">Encolar</option>
-+              </select>
-+            </label>
++            <button id="enqueue-message" class="enqueue-message" type="submit" disabled aria-label="Encolar mensaje" title="Encolar mensaje">
++              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h11M4 12h8M4 17h11M17 13v8m-4-4h8"></path></svg>
++              <span class="sr-only">Encolar mensaje</span>
++            </button>
 +          </div>
            </div>
          </form>
@@ -102,10 +100,12 @@
 +    <script src="/codex-web/threads/widget.js" defer></script>
 +    <script src="/codex-web/threads/subagents.js" defer></script>
 +    <script src="/codex-web/threads/navigation.js" defer></script>
++    <script src="/codex-web/threads/subagent-settings.js" defer></script>
 +    <script src="/codex-web/threads/subagents-widget.js" defer></script>
 +    <script src="/codex-web/threads/title.js" defer></script>
 +    <script src="/codex-web/threads/title-widget.js" defer></script>
 +    <script src="/codex-web/composer/widget.js" defer></script>
++    <script src="/codex-web/composer/submission.js" defer></script>
 +    <script src="/codex-web/queue/model.js" defer></script>
 +    <script src="/codex-web/queue/widget.js" defer></script>
 +    <script src="/codex-web/questions/model.js" defer></script>

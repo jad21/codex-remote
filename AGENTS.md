@@ -26,7 +26,7 @@
 
 - Usa los estados y datos reales que devuelve el daemon; cuando no estén disponibles, indícalo sin inventarlos. No confundas contexto restante de la sesión con uso global de cuenta ni con consumo acumulado.
 - Mantén conversaciones activas, seleccionadas, pendientes o con resultados sin leer visibles. Las conversaciones identificadas explícitamente como no cargadas pueden agruparse detrás de `⋯`; conserva las vistas por carpeta y estado y las preferencias del navegador.
-- Las conversaciones de subagentes son de solo lectura: permiten consultar historial y volver al principal, pero no escribir ni enviarles instrucciones desde esta interfaz. Preserva el borrador y los adjuntos del principal al navegar.
+- Las conversaciones de subagentes son de solo lectura para mensajes e instrucciones: permiten consultar historial y volver al principal, pero no escribirles ni iniciar turnos desde esta interfaz. Se permite ajustar modelo y esfuerzo únicamente para turnos posteriores mediante una capacidad del daemon confirmada y sobre el hijo identificado; nunca modificar el hilo principal ni insinuar que cambia el turno activo. Preserva el borrador y los adjuntos del principal al navegar.
 - No muestres toast de finalización para subagentes; usa el indicador de resultados sin leer en el botón de subagentes. Los avisos de la sesión principal deben poder cerrarse sin marcar el resultado como leído y sin abrir la conversación accidentalmente.
 - Los controles deben funcionar en móvil y escritorio, con nombres accesibles, foco y teclado. Los colores no deben ser la única forma de comunicar estados. Preserva la actualización de títulos por WebSocket y los títulos completos de sesión.
 - La funcionalidad de cola de mensajes y la validación de preguntas estructuradas están documentadas como diseño pendiente en el plan; no las des por implementadas.
@@ -34,5 +34,6 @@
 ## Seguimiento y validación
 
 - Consulta el plan local `.agents/plans/local/2026-12-23_213800-estatus-skills.md` para el contexto, alcance autorizado, criterios y evidencia del trabajo en curso. Actualízalo cuando corresponda conforme a las instrucciones aplicables y la autorización existente.
-- Para cambios en Codex Web, ejecuta las pruebas relevantes bajo `test/codex-web/` y `python3 -m unittest discover -s test/codex-web -p 'test_*.py'`; valida sintaxis e interacción en móvil y escritorio según el cambio.
+- Para cambios en Codex Web, ejecuta las pruebas Go relevantes y las pruebas JavaScript pertinentes bajo `test/codex-web/`; valida sintaxis e interacción en móvil y escritorio según el cambio. Evita crear o ejecutar pruebas Python.
+- Cuando sea necesario modificar una prueba existente en Python, migra su cobertura y comportamiento a Go en vez de mantener o ampliar la prueba Python; elimina la prueba original una vez verificada la equivalencia.
 - Al probar sesiones reales, no envíes mensajes, respondas preguntas ni modifiques títulos solo para verificar la interfaz. Utiliza datos o eventos de prueba, conserva los borradores y no interrumpas el daemon ni otras sesiones.

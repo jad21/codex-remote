@@ -52,7 +52,14 @@ const threadSubagentsWidget = (() => {
   let navigation = null;
   let parentNameUpdate = null;
   let metadataGeneration = 0;
+  let metadataPendingThreadId = null;
   const knownParents = new Set();
+  let settingsSaveGeneration = 0;
+  let settingsSerial = Promise.resolve();
+  const settingsFieldGeneration = { model: 0, effort: 0 };
+  let rpc = null;
+  let modelCatalog = () => [];
+  let currentChildThread = null;
 
   const returnButton = document.createElement('button');
   returnButton.type = 'button';
@@ -72,16 +79,161 @@ const threadSubagentsWidget = (() => {
   const childMetadata = document.createElement('div');
   childMetadata.className = 'subagent-metadata';
   childMetadata.setAttribute('role', 'status');
-  childFooter.append(childMetadata, returnButton);
+  const contextIndicator = document.querySelector('.context-indicator');
+  const contextHome = contextIndicator?.parentElement || null;
+  const contextHomeNext = contextIndicator?.nextSibling || null;
+  const settingsPanel = document.createElement('section');
+  settingsPanel.className = 'subagent-settings';
+  settingsPanel.hidden = true;
+  const settingsLabel = document.createElement('p');
+  settingsLabel.className = 'subagent-settings-note';
+  settingsLabel.textContent = 'Aplica desde el próximo turno.';
+  const modelControl = document.createElement('span');
+  modelControl.className = 'composer-inline-selector';
+  const modelDisplay = document.createElement('span');
+  modelDisplay.textContent = 'Elegir modelo…';
+  const modelSelect = document.createElement('select');
+  modelSelect.setAttribute('aria-label', 'Modelo del subagente para turnos posteriores');
+  modelSelect.setAttribute('aria-description', 'Solo afecta turnos posteriores; no modifica el turno activo.');
+  modelControl.append(modelDisplay, modelSelect);
+  const effortControl = document.createElement('span');
+  effortControl.className = 'composer-inline-selector';
+  const effortDisplay = document.createElement('span');
+  effortDisplay.textContent = 'Elegir razonamiento…';
+  const effortSelect = document.createElement('select');
+  effortSelect.setAttribute('aria-label', 'Razonamiento del subagente para turnos posteriores');
+  effortSelect.setAttribute('aria-description', 'Solo afecta turnos posteriores; no modifica el turno activo.');
+  effortControl.append(effortDisplay, effortSelect);
+  const settingsStatus = document.createElement('span');
+  settingsStatus.setAttribute('role', 'status');
+  settingsStatus.setAttribute('aria-live', 'polite');
+  settingsPanel.append(settingsLabel, modelControl, effortControl, settingsStatus);
+  // El resumen solo alimenta estado interno; valores confirmados se presentan en los selectores compactos.
+  childMetadata.hidden = true;
+  childFooter.append(settingsPanel, returnButton);
   chat.append(childFooter);
   topbar.append(readOnlyStatus);
-  threadNavigationDomain.placeSessionControls({ topbar, childFooter, modelStatus, settings: settingsButton, trigger });
+  threadNavigationDomain.placeSessionControls({ topbar, childFooter: settingsPanel, modelStatus, settings: settingsButton, trigger });
 
   function selected() {
     return navigation?.current() || {
       threadId: null, parentThreadId: null, isChild: false, readOnly: false, classificationPending: false,
     };
   }
+  // Poblar controles únicamente con catálogo del daemon y limitar cada actualización al hijo confirmado.
+  function fillSettings(thread) {
+    const catalog = modelCatalog();
+    const currentModel = typeof thread?.model === 'string' ? thread.model : '';
+    const currentEffort = typeof thread?.reasoningEffort === 'string' ? thread.reasoningEffort : '';
+    const priorModel = modelSelect.value;
+    const priorEffort = effortSelect.value;
+    const resolved = subagentSettingsDomain.resolveSettingsSelection({
+      catalog, confirmedModel: currentModel, confirmedEffort: currentEffort, priorModel, priorEffort,
+    });
+    const addPlaceholder = (control, label) => {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = label;
+      option.disabled = true;
+      control.append(option);
+    };
+    modelSelect.replaceChildren();
+    addPlaceholder(modelSelect, 'Elegir modelo…');
+    for (const model of catalog) {
+      const id = model?.model || model?.id;
+      if (!id) continue;
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = model.displayName || id;
+      modelSelect.append(option);
+    }
+    modelSelect.value = resolved.model;
+    modelSelect.disabled = !catalog.length;
+    const selectedModel = catalog.find((model) => model?.model === resolved.model || model?.id === resolved.model);
+    modelDisplay.textContent = resolved.model ? selectedModel?.displayName || resolved.model : 'Elegir modelo…';
+    const efforts = (selectedModel?.supportedReasoningEfforts || []).map((item) =>
+      typeof item === 'string' ? item : item?.reasoningEffort).filter(Boolean);
+    effortSelect.replaceChildren();
+    addPlaceholder(effortSelect, 'Elegir razonamiento…');
+    for (const effort of efforts) {
+      const option = document.createElement('option');
+      option.value = effort;
+      option.textContent = effort;
+      effortSelect.append(option);
+    }
+    effortSelect.value = resolved.effort;
+    effortSelect.disabled = !selectedModel || !efforts.length;
+    effortDisplay.textContent = resolved.effort || 'Elegir razonamiento…';
+    const selection = selected();
+    settingsPanel.hidden = !subagentSettingsDomain.canUpdateSubagentSettings({
+      threadId: selection.threadId, selectedThreadId: selection.threadId,
+      isChild: selection.isChild, confirmed: !selection.classificationPending,
+    });
+    settingsStatus.textContent = !catalog.length ? 'No disponible: el catálogo de modelos no está confirmado.'
+      : resolved.modelNeedsChoice || resolved.effortNeedsChoice ? 'Elige modelo y razonamiento; cada cambio se confirma para turnos posteriores.' : '';
+  }
+
+  function restoreConfirmedField(field) {
+    const value = typeof currentChildThread?.[field] === 'string' ? currentChildThread[field] : '';
+    if (field === 'model') {
+      modelSelect.value = value;
+      fillSettings(currentChildThread);
+    } else {
+      effortSelect.value = value;
+      effortDisplay.textContent = value ? `Razonamiento: ${value}` : 'Razonamiento: elegir…';
+    }
+  }
+
+  // Serializa ACKs del hijo seleccionado y nunca envía campos ajenos al cambio del usuario.
+  function enqueueChildSettingChange(field) {
+    const selection = selected();
+    const value = field === 'model' ? modelSelect.value : effortSelect.value;
+    const fieldGeneration = ++settingsFieldGeneration[field];
+    const selectionGeneration = settingsSaveGeneration;
+    const requestedModel = modelSelect.value;
+    const request = subagentSettingsDomain.settingsRequest({
+      threadId: selection.threadId, selectedThreadId: selection.threadId,
+      isChild: selection.isChild, confirmed: !selection.classificationPending,
+      field, model: requestedModel, effort: value,
+    }, modelCatalog());
+    const control = field === 'model' ? modelSelect : effortSelect;
+    if (!request || typeof rpc !== 'function') {
+      restoreConfirmedField(field);
+      settingsStatus.textContent = 'No disponible: el daemon no confirmó este ajuste; se conserva el último valor confirmado.';
+      return;
+    }
+    settingsStatus.textContent = `Aplicando ${field === 'model' ? 'modelo' : 'razonamiento'} para turnos posteriores…`;
+    settingsSerial = settingsSerial.catch(() => {}).then(async () => {
+      const stillSelected = () => selectionGeneration === settingsSaveGeneration
+        && selected().threadId === request.threadId && selected().isChild;
+      if (!stillSelected()) return;
+      if (field === 'effort' && currentChildThread?.model !== requestedModel) {
+        if (settingsFieldGeneration[field] === fieldGeneration) restoreConfirmedField(field);
+        settingsStatus.textContent = 'No disponible: primero debe confirmarse el modelo compatible del subagente.';
+        return;
+      }
+      try {
+        await rpc('thread/settings/update', request);
+        if (!stillSelected()) return;
+        const confirmed = subagentSettingsDomain.settingsFieldResult({
+          requestThreadId: request.threadId, selectedThreadId: selected().threadId, field, value,
+        });
+        if (!confirmed) throw new Error('el daemon no confirmó el campo solicitado');
+        currentChildThread = { ...(currentChildThread || { id: request.threadId }), [confirmed.field]: confirmed.value };
+        if (settingsFieldGeneration[field] === fieldGeneration && control.value === value) {
+          settingsStatus.textContent = `${field === 'model' ? 'Modelo' : 'Razonamiento'} confirmado para turnos posteriores: ${value}.`;
+        }
+      } catch (error) {
+        if (!stillSelected()) return;
+        if (settingsFieldGeneration[field] === fieldGeneration) {
+          restoreConfirmedField(field);
+          settingsStatus.textContent = `No disponible: ${error?.message || 'el daemon rechazó thread/settings/update'}. Se restauró el último valor confirmado.`;
+        }
+      }
+    });
+  }
+  modelSelect.addEventListener('change', () => { fillSettings(null); enqueueChildSettingChange('model'); });
+  effortSelect.addEventListener('change', () => enqueueChildSettingChange('effort'));
   function parentId() { return selected().parentThreadId; }
   function isMobile() { return window.matchMedia('(max-width: 760px)').matches; }
   function childFooterMenu() {
@@ -94,14 +246,22 @@ const threadSubagentsWidget = (() => {
   // Consulta el subagente seleccionado, descartando respuestas de selecciones anteriores.
   async function loadChildMetadata(threadId) {
     const generation = ++metadataGeneration;
+    metadataPendingThreadId = threadId;
     childMetadata.textContent = 'Modelo y razonamiento: consultando…';
     try {
       const result = await rpc('thread/read', { threadId, includeTurns: false });
       if (generation !== metadataGeneration || selected().threadId !== threadId || !selected().isChild) return;
-      childMetadata.textContent = subagentDomain.subagentModelPresentation(result?.thread?.id === threadId ? result.thread : null);
+      metadataPendingThreadId = null;
+      const thread = result?.thread?.id === threadId ? result.thread : null;
+      currentChildThread = thread;
+      childMetadata.textContent = subagentDomain.subagentModelPresentation(thread);
+      fillSettings(thread);
     } catch {
       if (generation === metadataGeneration && selected().threadId === threadId && selected().isChild) {
+        metadataPendingThreadId = null;
+        currentChildThread = null;
         childMetadata.textContent = subagentDomain.subagentModelPresentation(null);
+        fillSettings(null);
       }
     }
   }
@@ -120,7 +280,7 @@ const threadSubagentsWidget = (() => {
     const registryState = snapshot();
     const children = registryState?.children || [];
     const readonly = selection.readOnly;
-    threadNavigationDomain.placeSessionControls({ topbar, childFooter, modelStatus, settings: settingsButton, trigger, readOnly: readonly });
+    threadNavigationDomain.placeSessionControls({ topbar, childFooter: settingsPanel, modelStatus, settings: settingsButton, trigger, readOnly: readonly });
     chat.classList.toggle('subagent-readonly', readonly);
     chat.setAttribute('aria-readonly', String(readonly));
     readOnlyStatus.hidden = !readonly;
@@ -134,6 +294,12 @@ const threadSubagentsWidget = (() => {
     }
     returnButton.hidden = !selection.isChild;
     childFooter.hidden = !selection.isChild;
+    // El widget compartido lee su selección desde openThread: al ser hijo, su anillo representa solo ese hilo.
+    if (selection.isChild && contextIndicator && contextIndicator.parentElement !== settingsPanel) {
+      settingsPanel.insertBefore(contextIndicator, settingsStatus);
+    } else if (!selection.isChild && contextIndicator && contextHome && contextIndicator.parentElement !== contextHome) {
+      contextHome.insertBefore(contextIndicator, contextHomeNext?.parentElement === contextHome ? contextHomeNext : null);
+    }
     if (!parent) {
       expanded = false;
       trigger.hidden = true;
@@ -296,6 +462,8 @@ const threadSubagentsWidget = (() => {
   }, { passive: true });
 
   function configure(options) {
+    rpc = options.rpc || null;
+    modelCatalog = typeof options.modelCatalog === 'function' ? options.modelCatalog : () => [];
     listPage = options.listPage;
     navigate = options.navigate;
     read = options.read;
@@ -308,10 +476,18 @@ const threadSubagentsWidget = (() => {
   function select(threadId, thread = null) {
     const previous = selected();
     const next = navigation.select(threadId, thread);
-    if (previous.threadId !== next.threadId) delayedClose.cancel();
+    if (previous.threadId !== next.threadId) {
+      settingsSaveGeneration++;
+      delayedClose.cancel();
+    }
     if (previous.threadId !== next.threadId || previous.isChild !== next.isChild) {
       metadataGeneration++;
-      if (next.isChild) void loadChildMetadata(next.threadId);
+      metadataPendingThreadId = null;
+      currentChildThread = null;
+    }
+    // openChild preselects the ID before navigate() calls select(); request its metadata exactly once.
+    if (next.isChild && currentChildThread?.id !== next.threadId && metadataPendingThreadId !== next.threadId) {
+      void loadChildMetadata(next.threadId);
     }
     if (!next.isChild) knownParents.add(next.parentThreadId);
     if (previous.threadId !== next.threadId) expanded = false;
@@ -386,5 +562,6 @@ const threadSubagentsWidget = (() => {
       if (parentId() && registry) void this.refresh();
       if (selected().isChild) void loadChildMetadata(selected().threadId);
     },
+    modelsChanged() { if (selected().isChild) fillSettings(currentChildThread); },
   };
 })();

@@ -41,8 +41,11 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
   const listenPort = await port();
   const server = spawn('go', ['run', '-mod=mod', './test/codex-web/go-browser'], {
     cwd: root, env: { ...process.env, BROWSER_FIXTURE_PORT: String(listenPort), GOCACHE: process.env.GOCACHE || '/tmp/remoto-go-cache' },
-    stdio: 'ignore', detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'], detached: true,
   });
+  let serverOutput = '';
+  server.stdout.on('data', (chunk) => { serverOutput += chunk.toString(); });
+  server.stderr.on('data', (chunk) => { serverOutput += chunk.toString(); });
   t.after(() => { try { process.kill(-server.pid, 'SIGTERM'); } catch {} });
   const base = `http://127.0.0.1:${listenPort}`;
   const deadline = Date.now() + 60000;
@@ -51,13 +54,19 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     try { if ((await fetch(`${base}/healthz`)).ok) { ready = true; break; } } catch {}
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  assert.ok(ready, 'synthetic Go app must be ready');
+  assert.ok(ready, `synthetic Go app must be ready${serverOutput ? `: ${serverOutput}` : ''}`);
 
   const browser = await chromium.launch({ executablePath: browserExecutable(), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   t.after(() => browser.close());
   for (const width of [390, 1280]) {
     const qrContext = await browser.newContext({ viewport: { width, height: 900 } });
     const qrPage = await qrContext.newPage();
+    const qrPageErrors = [];
+    const qrConsoleErrors = [];
+    const qrFailedResponses = [];
+    qrPage.on('pageerror', (error) => qrPageErrors.push(error.message));
+    qrPage.on('console', (message) => { if (message.type() === 'error') qrConsoleErrors.push(message.text()); });
+    qrPage.on('response', (response) => { if (response.status() >= 400) qrFailedResponses.push(`${response.status()} ${response.url()}`); });
     await qrPage.goto(`${base}/#code=000042`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await qrPage.waitForSelector('#prompt', { timeout: 15000 });
     assert.equal(new URL(qrPage.url()).hash, '', `QR code fragment is removed at ${width}px`);
@@ -68,7 +77,23 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await qrPage.waitForSelector('#prompt', { timeout: 15000 });
     assert.equal(await qrPage.locator('#access-form').count(), 0, `remembered QR session survives navigation at ${width}px`);
     // El cierre de sesión está en el menú lateral; en móvil debe abrirse antes de usarlo.
-    if (width <= 760) await qrPage.locator('#menu').click();
+    if (width <= 760) {
+      const menu = qrPage.locator('#menu');
+      if (await menu.getAttribute('aria-expanded') !== 'true') await menu.click();
+      try {
+        await qrPage.waitForFunction(() => document.querySelector('#menu')?.getAttribute('aria-expanded') === 'true', null, { timeout: 5000 });
+      } catch (error) {
+        const menuState = await qrPage.evaluate(() => ({
+          expanded: document.querySelector('#menu')?.getAttribute('aria-expanded'),
+          hidden: document.querySelector('#menu')?.hidden,
+          sidebarClass: document.querySelector('#sidebar')?.className,
+          appReady: (() => { try { return eval('state.ready'); } catch { return 'unavailable'; } })(),
+          resources: performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => /app\.js|widget\.js/.test(name)),
+        }));
+        throw new Error(`${error.message}; mobile menu state=${JSON.stringify(menuState)}; pageErrors=${qrPageErrors.join(' | ')}; consoleErrors=${qrConsoleErrors.join(' | ')}; responses=${qrFailedResponses.join(' | ')}`);
+      }
+      await qrPage.locator('#codex-web-auth-logout').scrollIntoViewIfNeeded();
+    }
     await qrPage.getByRole('button', { name: /cerrar sesión/i }).click();
     await qrPage.waitForSelector('#access-form', { timeout: 10000 });
     assert.equal((await qrContext.cookies()).some((cookie) => cookie.name === 'codex_web_session'), false, `logout revokes the remembered cookie at ${width}px`);
@@ -188,6 +213,77 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     assert.ok(appSocketCount >= 2, `app WebSocket reconnects at ${width}px (observed ${appSocketCount})`);
     assert.equal(await page.locator('#prompt').inputValue(), 'draft-survives-reconnect-fixture', `composer draft survives reconnect at ${width}px`);
     assert.deepEqual(pageErrors, [], `no uncaught browser errors at ${width}px: ${consoleErrors.join(' | ')}`);
+    const openFixtureThread = async (id, label) => {
+      if (width <= 760) await page.locator('#menu').click();
+      await page.locator('#threads a').filter({ hasText: label }).click();
+      await page.waitForURL(`**/thread/${id}`, { timeout: 10000 });
+      await page.locator('#prompt').waitFor({ state: 'visible' });
+    };
+    await openFixtureThread('thread-fixture', 'Browser fixture');
+    await page.locator('#prompt').fill('borrador del hilo B');
+    await openFixtureThread('thread-other-fixture', 'Other workspace fixture');
+    await page.evaluate(() => {
+      const original = window.rpc;
+      window.__raceMode = '';
+      window.rpc = (method, params) => {
+        if (method === 'turn/start' && window.__raceMode) {
+          const mode = window.__raceMode;
+          window.__raceMode = '';
+          return new Promise((resolve, reject) => {
+            window.__racePending = true;
+            window.__raceResolve = (value) => { window.__raceResolved = true; resolve(value); };
+            window.__raceReject = reject;
+            window.__raceOutcome = mode;
+          });
+        }
+        return original(method, params);
+      };
+    });
+    await page.locator('#prompt').fill('mensaje enviado y pendiente');
+    await page.evaluate(() => {
+      window.__raceDone = false;
+      window.__raceMode = 'success';
+      window.__racePromise = submitPrompt({ preventDefault() {} }).finally(() => { window.__raceDone = true; });
+    });
+    await page.waitForFunction(() => window.__racePending === true);
+    await openFixtureThread('thread-fixture', 'Browser fixture');
+    assert.equal(await page.locator('#prompt').inputValue(), 'borrador del hilo B');
+    await openFixtureThread('thread-other-fixture', 'Other workspace fixture');
+    assert.equal(await page.locator('#prompt').inputValue(), 'mensaje enviado y pendiente', 'A→B→A restores the pending send before ACK');
+    await page.evaluate(() => window.__raceResolve({ turn: { id: 'synthetic-ack-turn', status: 'completed' } }));
+    await page.waitForFunction(() => window.__raceDone === true);
+    assert.equal(await page.locator('#prompt').inputValue(), '', 'successful ACK clears only the restored sent text');
+    await openFixtureThread('thread-fixture', 'Browser fixture');
+    assert.equal(await page.locator('#prompt').inputValue(), 'borrador del hilo B', 'ACK does not clear another thread draft');
+    await openFixtureThread('thread-other-fixture', 'Other workspace fixture');
+    await page.locator('#prompt').fill('mensaje que debe recuperarse al fallar');
+    await page.evaluate(() => {
+      window.__raceDone = false;
+      window.__raceMode = 'failure';
+      window.__racePromise = submitPrompt({ preventDefault() {} }).finally(() => { window.__raceDone = true; });
+    });
+    await page.waitForFunction(() => window.__racePending === true && window.__raceOutcome === 'failure');
+    await openFixtureThread('thread-fixture', 'Browser fixture');
+    await openFixtureThread('thread-other-fixture', 'Other workspace fixture');
+    await page.evaluate(() => window.__raceReject(new Error('fixture rejection')));
+    await page.waitForFunction(() => window.__raceDone === true);
+    assert.equal(await page.locator('#prompt').inputValue(), 'mensaje que debe recuperarse al fallar', 'rejected send restores its exact draft');
+    if (width <= 760) await page.locator('#menu').click();
+    await page.getByRole('button', { name: 'Estado', exact: true }).click();
+    await page.locator('.status-group-heading').first().waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.workspace-group-header').count(), 0, `status view has no project subgroups at ${width}px`);
+    assert.deepEqual(await page.locator('.thread-workspace-path').allTextContents(), ['workspace', 'workspace-other/deep'], `project names and parents appear as secondary metadata at ${width}px`);
+    assert.ok(await page.locator('.thread-workspace-path').first().evaluate(node => node.style.getPropertyValue('--project-color')), 'project color is present');
+    assert.deepEqual(await page.locator('.thread-workspace-path').evaluateAll(nodes => nodes.map(node => node.title)), ['/workspace', '/workspace-other/deep'], 'full paths remain available');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (width <= 760) await page.locator('#menu').click();
+    await page.getByRole('button', { name: 'Estado', exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'Estado', exact: true }).getAttribute('aria-pressed'), 'true', `status preference survives reload at ${width}px`);
+    await page.getByRole('button', { name: 'Carpetas', exact: true }).click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    if (width <= 760) await page.locator('#menu').click();
+    await page.getByRole('button', { name: 'Carpetas', exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'Carpetas', exact: true }).getAttribute('aria-pressed'), 'true', `project preference survives reload at ${width}px`);
     await context.close();
   }
 });

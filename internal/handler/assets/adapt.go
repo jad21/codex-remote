@@ -17,9 +17,9 @@ var adaptationPatches embed.FS
 
 const (
 	upstreamAppSHA256  = "30999b8bed8e351fe772914affa8e89327da05380dc0b68feb3b9c6ed3645b46"
-	adaptedAppSHA256   = "0f633fe40c81707516745c1159ece7379263e0416a7293742dd634a3f41149e3"
+	adaptedAppSHA256   = "ed802abc01f4d78bcc7913dc3fb89fd1341272edcfbe61aa016d301fc181d130"
 	upstreamHTMLSHA256 = "8bf361ceb2424a500ae5da95ebee150beec04f29dab1a5f8dc50306f1f67cfdd"
-	adaptedHTMLSHA256  = "3fec6fddd15bc268b105d1164cb9ad2d6899e7a4cdb9178b708ac5d4aae528d5"
+	adaptedHTMLSHA256  = "16b7ebb42629411720be03575bc1bdc5b113150ac2ddb949065d0b228ee95f64"
 )
 
 var hunkHeader = regexp.MustCompile(`^@@ -[0-9]+(?:,[0-9]+)? \+[0-9]+(?:,[0-9]+)? @@`)

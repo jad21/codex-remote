@@ -14,7 +14,7 @@ test('el botón de cierre del panel de agentes actúa sin esperar el temporizado
     contains(){return false},remove(){this.removed=true},focus(){this.focused=true},querySelector(){return null},insertBefore(){}};
     nodes.push(node);return node;}
   const topbar=element('topbar'), title=element('title'), chat=element('chat'), model=element('model'); title.parentElement=topbar;
-  const document={createElement:element,createElementNS:(_,tag)=>element(tag),getElementById(id){return ({'thread-title':title,chat,'selected-model-status':model})[id] || element(id)},addEventListener(){},dispatchEvent(){}};
+  const document={createElement:element,createElementNS:(_,tag)=>element(tag),getElementById(id){return ({'thread-title':title,chat,'selected-model-status':model})[id] || element(id)},querySelector(){return null},addEventListener(){},dispatchEvent(){}};
   const window={addEventListener(){},matchMedia:()=>({matches:true})};
   const context={document,window,threadNavigationDomain:navigation,Event:class{},setTimeout,clearTimeout};
   vm.runInNewContext(fs.readFileSync(require.resolve('../../src/codex-web/threads/subagents-widget.js'),'utf8'),context);

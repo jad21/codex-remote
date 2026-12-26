@@ -104,6 +104,16 @@ function workspaceLabel(path) {
   return parts.length ? parts.slice(-2).join('/') : '/';
 }
 
+// Identifica visualmente cada ruta de manera estable sin depender del orden de las sesiones.
+function workspacePathPresentation(thread, labels = new Map()) {
+  const path = typeof thread?.cwd === 'string' ? thread.cwd.trim() : '';
+  let hash = 2166136261;
+  for (const character of path) hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+  return path
+    ? { text: labels.get(path) || workspaceLabel(path), accessibleName: `Proyecto: ${path}`, title: path, available: true, color: `hsl(${(hash >>> 0) % 360} 65% 48%)` }
+    : { text: 'Ruta no disponible', accessibleName: 'Ruta de proyecto no disponible', title: '', available: false };
+}
+
 // Amplía el sufijo hasta distinguir las carpetas que comparten nombre visible.
 function workspaceLabels(paths) {
   const parts = new Map(paths.map((path) => [path, path.split('/').filter(Boolean)]));
@@ -134,7 +144,7 @@ function summarizeWorkspace(threads, isActive, hasPending) {
   }), { active: 0, pending: 0 });
 }
 
-const workspaceGrouping = { groupByWorkspace, createWorkspaceVisibility, shouldHideUnloadedThread, createNotLoadedVisibility, workspaceLabel, workspaceLabels, summarizeWorkspace };
+const workspaceGrouping = { groupByWorkspace, createWorkspaceVisibility, shouldHideUnloadedThread, createNotLoadedVisibility, workspaceLabel, workspaceLabels, summarizeWorkspace, workspacePathPresentation };
 let workspaceStorage = null;
 try {
   if (typeof window !== 'undefined') workspaceStorage = window.localStorage;

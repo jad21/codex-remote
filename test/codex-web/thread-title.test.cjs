@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle, threadDisplayTitle } = require('../../src/codex-web/threads/title.cjs');
+const { normalizeThreadNameUpdate, selectedThreadTitle, threadTitlePresentation, resolveSelectedThreadTitle, threadDisplayTitle,
+  normalizeThreadRename, threadRenameEligibility, threadRenameRequest, threadRenameResult } = require('../../src/codex-web/threads/title.cjs');
 
 test('valid title updates identify selected conversations without coupling to sidebar mode', () => {
   // Objetivo: un evento del daemon afecta solo el hilo identificado y el encabezado seleccionado.
@@ -98,4 +99,89 @@ test('prefiere el path canónico del agente y nunca confunde la ruta del histori
     source:{subAgent:{thread_spawn:{agent_path:'/root/research'}}}};
   assert.equal(threadDisplayTitle(child), '/root/research');
   assert.equal(threadDisplayTitle({parentThreadId:'parent',agentNickname:'worker',path:'/tmp/history.jsonl'}), 'worker');
+});
+
+test('rename contracts trim Unicode names and reject empty or ineligible sessions', () => {
+  // Objetivo: solo una sesión principal identificada, lista y editable puede producir una petición válida.
+  // ```mermaid
+  // flowchart LR
+  //   C[contexto seleccionado] --> E{principal, id y conexión listos?}
+  //   E -->|no| B[bloquear edición]
+  //   E -->|sí| N[recortar nombre Unicode]
+  //   N --> V{no vacío?}
+  //   V -->|no| B
+  //   V -->|sí| R[thread/name/set con id y nombre]
+  // ```
+  assert.equal(normalizeThreadRename('  Café 🧉  '), 'Café 🧉');
+  assert.equal(normalizeThreadRename(' \n\t '), null);
+  assert.equal(normalizeThreadRename(null), null);
+  assert.equal(threadRenameEligibility({threadId:'main',isReadOnly:false,isReady:true}), true);
+  for (const context of [
+    {threadId:null,isReadOnly:false,isReady:true},
+    {threadId:'child',isReadOnly:true,isReady:true},
+    {threadId:'main',isReadOnly:false,isReady:false},
+  ]) assert.equal(threadRenameEligibility(context), false);
+  assert.deepEqual(threadRenameRequest({threadId:'main',selectedThreadId:'main',name:'  Revisión 🧪  ',isReadOnly:false,isReady:true}),
+    {threadId:'main',name:'Revisión 🧪'});
+  assert.equal(threadRenameRequest({threadId:'old',selectedThreadId:'new',name:'Nuevo',isReadOnly:false,isReady:true}), null);
+});
+
+test('rename results remain bound to their original selected thread and reject conflicting names', () => {
+  // Objetivo: una respuesta tardía jamás se atribuye a otra conversación y la notificación confirmada manda.
+  // ```mermaid
+  // flowchart LR
+  //   A[respuesta o notificación] --> I{mismo id vigente?}
+  //   I -->|no| D[descartar como obsoleta]
+  //   I -->|sí y nombre válido| U[aceptar título confirmado]
+  //   I -->|nombre inválido| D
+  // ```
+  assert.equal(threadRenameResult({requestThreadId:'a',selectedThreadId:'b',name:'A nuevo'}), null);
+  assert.equal(threadRenameResult({requestThreadId:'a',selectedThreadId:'a',name:'  Nuevo 🧪  '}), 'Nuevo 🧪');
+  assert.equal(threadRenameResult({requestThreadId:'a',selectedThreadId:'a',name:'  '}), null);
+});
+
+test('read titles apply only for the same selection revision with a valid daemon name',()=>{
+  // Objetivo: descartar lecturas tardías si cambió el hilo o una notificación más reciente ya actualizó el título.
+  // ```mermaid
+  // flowchart LR
+  //   R[thread/read con id y revisión] --> V{selección y versión aún iguales?}
+  //   V -->|no| X[descartar lectura]
+  //   V -->|sí, nombre válido| U[aplicar nombre real]
+  //   V -->|sin nombre| P[preservar título anterior]
+  // ```
+  const { threadTitleReadResult }=require('../../src/codex-web/threads/title.cjs');
+  assert.equal(threadTitleReadResult({requestThreadId:'a',selectedThreadId:'a',requestRevision:2,currentRevision:2,name:' Nuevo 🧪 '}),'Nuevo 🧪');
+  assert.equal(threadTitleReadResult({requestThreadId:'a',selectedThreadId:'b',requestRevision:2,currentRevision:2,name:'Nuevo'}),null);
+  assert.equal(threadTitleReadResult({requestThreadId:'a',selectedThreadId:'a',requestRevision:2,currentRevision:3,name:'Viejo'}),null);
+  assert.equal(threadTitleReadResult({requestThreadId:'a',selectedThreadId:'a',requestRevision:2,currentRevision:2,name:' '}),null);
+});
+
+test('completed title tool events require an explicit successful target and stable dedupe identity', () => {
+  // Objetivo: refrescar el título solo por un evento final exitoso del tool dirigido explícitamente a un hilo.
+  // ```mermaid
+  // flowchart TD
+  //   E[item/completed] --> V{tipo, servidor y tool correctos?}
+  //   V -->|no| X[ignorar]
+  //   V -->|sí| S{status completado sin error e ID explícito?}
+  //   S -->|no| X
+  //   S -->|sí| R[devolver threadId y clave estable]
+  // ```
+  const { completedTitleToolTarget } = require('../../src/codex-web/threads/title.cjs');
+  const good = { threadId:'child-1', turnId:'turn-2', item:{id:'item-3',type:'mcpToolCall',server:'codex_tui',tool:'set_thread_title',status:'completed'} };
+  assert.deepEqual(completedTitleToolTarget('item/completed', good), {threadId:'child-1', eventKey:'child-1:turn-2:item-3'});
+  assert.deepEqual(completedTitleToolTarget('item/completed', {...good, item:{...good.item,arguments:{threadId:'other-thread'}}}),
+    {threadId:'other-thread',eventKey:'other-thread:turn-2:item-3'});
+  assert.equal(completedTitleToolTarget('item/completed', {...good, item:{...good.item,arguments:{threadId:17}}}),null,
+    'an invalid explicit tool destination is ambiguous and must fail closed');
+  for (const [method, params] of [
+    ['item/started', good],
+    ['item/completed', {...good, threadId:''}],
+    ['item/completed', {...good, item:{...good.item,status:'failed'}}],
+    ['item/completed', {...good, item:{...good.item,error:'rejected'}}],
+    ['item/completed', {...good, item:{...good.item,result:{error:'tool failed'}}}],
+    ['item/completed', {...good, item:{...good.item,result:{isError:true}}}],
+    ['item/completed', {...good, item:{...good.item,server:'other'}}],
+    ['item/completed', {...good, item:{...good.item,tool:'other'}}],
+    ['item/completed', {...good, item:{...good.item,id:undefined}}],
+  ]) assert.equal(completedTitleToolTarget(method, params), null);
 });

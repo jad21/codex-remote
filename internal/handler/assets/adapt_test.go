@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +37,28 @@ func TestPinnedAdaptationIncludesProtobufTransport(t *testing.T) {
 			t.Fatalf("adapted application missing async question accumulation contract %q", want)
 		}
 	}
+}
 
+// Objetivo: asegurar que el contrato de limpieza del compositor se sirve junto con el app.js adaptado.
+// Flujo: GET del asset → HTTP 200 → helper de ACK disponible en el recurso enviado al navegador.
+func TestComposerSubmissionAssetIsServed(t *testing.T) {
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := New(config.Settings{
+		StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"),
+		CustomAssetDir: filepath.Join(root, "src/codex-web"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest("GET", "/codex-web/composer/submission.js", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "shouldClearConfirmedComposerText") {
+		t.Fatalf("composer submission asset missing or stale: status=%d", response.Code)
+	}
 }
 
 // Objetivo: detectar cualquier cambio upstream, incluso uno fuera de los anclajes editados.
