@@ -185,8 +185,18 @@ function threadIdFromLocation(pathname = '/', search = '') {
 }
 
 // La ruta no depende del título, que puede cambiar durante la sesión.
-function threadPath(threadId) {
-  return `/thread/${encodeURIComponent(String(threadId))}`;
+function threadPath(threadId, current = globalThis.location) {
+  const path = `/thread/${encodeURIComponent(String(threadId))}`;
+  // Mantener la vista de archivo al normalizar la misma sesión, nunca al cambiar de sesión.
+  if (current && threadIdFromLocation(current.pathname || '/', current.search || '') === String(threadId)) {
+    const params = new URLSearchParams(current.search || '');
+    if (params.has('workspace_file')) {
+      params.delete('thread');
+      const search = params.toString();
+      return `${path}${search ? `?${search}` : ''}`;
+    }
+  }
+  return path;
 }
 
 const threadNavigationDomain = {

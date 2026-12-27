@@ -15,3 +15,11 @@ test('thread URLs use a stable path and accept old query links', () => {
     assert.equal(threadIdFromLocation(invalid, ''), null);
   }
 });
+
+// Objetivo: conservar el archivo solo al restaurar la misma sesión, sin mezclar sesiones.
+// Flujo: URL de sesión con archivo → misma sesión conserva; otra sesión no lo hereda.
+test('thread route preserves the current file only for the same thread', () => {
+  const current = { pathname: '/thread/abc', search: '?workspace_file=%2Fworkspace%2Ffile.md&workspace_attachment=1' };
+  assert.equal(threadPath('abc', current), '/thread/abc?workspace_file=%2Fworkspace%2Ffile.md&workspace_attachment=1');
+  assert.equal(threadPath('other', current), '/thread/other');
+});

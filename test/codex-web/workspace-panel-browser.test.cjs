@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const panelModule = path.resolve(__dirname, '../../src/codex-web/files/panel.js');
@@ -55,6 +56,7 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.route('**/api/git/status**', async (route) => route.fulfill({ json: { repository: '.', indexRevision: staged ? 'index-2' : 'index-1', files: [{ path: 'src/main.go', staged: staged ? 'modified' : '', worktree: staged ? '' : 'modified' }] } }));
     await page.route('**/api/git/diff**', async (route) => route.fulfill({ json: { diff: '--- a/src/main.go\n+++ b/src/main.go\n+func main() {}' } }));
     await page.route('**/api/git/stage', async (route) => { staged = true; await route.fulfill({ json: { ok: true } }); });
+    await page.route('**/api/git/unstage', async (route) => { staged = false; await route.fulfill({ json: { ok: true } }); });
     await page.route('**/api/git/commit', async (route) => { if (failCommit) return route.fulfill({ status: 409, json: { error: 'pre-commit rejected' } }); staged = false; committed = true; await route.fulfill({ json: { output: '[main abc123] fixture commit' } }); });
     await page.evaluate(() => { window.state = { threadId: 'fixture' }; window.cachedThread = () => ({ thread: { cwd: '/workspace' } }); window.openThread = async () => { window.threadOpened = true; }; window.beginNewThread = () => { window.newThreadOpened = true; }; });
     await page.addScriptTag({ path: treeModule });
@@ -122,6 +124,24 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     // Flujo: expandir carpeta hija → ver archivo nieto.
     await page.locator('.workspace-node[data-path="src/nested"]').click();
     await page.waitForSelector('.workspace-node[data-path="src/nested/child.go"]', { state: 'visible' });
+    // Objetivo: el diff debe verse en Cambios incluso si aún no se abrió ningún archivo.
+    // Flujo: Cambios → archivo → diff visible → ver archivo normal.
+    await page.locator('[data-workspace-tab="changes"]').click();
+    await page.locator('.workspace-change button').first().click();
+    await page.locator('.workspace-diff').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-workspace-tab="changes"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('.workspace-git-view .workspace-diff').count(), 1);
+    assert.ok((await page.locator('.workspace-diff').boundingBox()).width > width * .25);
+    await page.getByRole('button', { name: 'Volver a cambios' }).click();
+    await page.getByRole('button', { name: 'Mostrar cambios en árbol' }).click();
+    await page.locator('.workspace-change button').first().click();
+    await page.locator('.workspace-git-view .workspace-diff').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Volver a cambios' }).click();
+    await page.getByRole('button', { name: 'Mostrar cambios en lista' }).click();
+    await page.locator('.workspace-change button').first().click();
+    await page.locator('.workspace-git-view .workspace-diff').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Ver archivo' }).click();
+    await page.locator('.workspace-code').waitFor({ state: 'visible' });
     await page.locator('#file-link').dispatchEvent('click');
     await page.waitForSelector('.workspace-line-number');
     if (width < 600) {
@@ -187,6 +207,18 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.locator('.workspace-file-tools button').first().click();
     await editor.fill('dirty while switching to diff');
     await page.locator('[data-workspace-tab="changes"]').click();
+    // Objetivo: alternar lista y árbol de cambios sin perder las acciones de cada archivo.
+    // Flujo: lista → árbol por carpeta → lista.
+    await page.getByRole('button', { name: 'Mostrar cambios en árbol' }).click();
+    assert.equal(await page.locator('.workspace-changes [role="tree"]').count(), 1);
+    assert.equal(await page.getByRole('button', { name: /Agregar al stage.*src\/main.go/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /Carpeta src/ }).count(), 1);
+    await page.getByRole('button', { name: /Agregar al stage.*src\/main.go/ }).click();
+    await page.getByRole('button', { name: /Quitar del stage.*src\/main.go/ }).waitFor();
+    await page.getByRole('button', { name: /Quitar del stage.*src\/main.go/ }).click();
+    await page.getByRole('button', { name: /Agregar al stage.*src\/main.go/ }).waitFor();
+    await page.getByRole('button', { name: 'Mostrar cambios en lista' }).click();
+    assert.equal(await page.locator('.workspace-change').count(), 1);
     // Objetivo: acciones Git compactas con iconos, sin perder nombres accesibles.
     // Flujo: mostrar cambios → preparar → retirar, con controles sin borde.
     for (const label of ['Actualizar cambios', 'Crear commit']) {
@@ -206,6 +238,12 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.locator('.workspace-change button').first().click();
     await page.locator('[data-unsaved-action="discard"]').click();
     await page.waitForSelector('.workspace-diff');
+    // Objetivo: ir desde el diff al archivo real y conservar su ruta para F5.
+    // Flujo: diff → vista de archivo → URL de archivo, sin contenido diff.
+    await page.getByRole('button', { name: 'Ver archivo' }).click({ timeout: 3000 });
+    await page.locator('.workspace-code').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.workspace-diff').count(), 0);
+    assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get('workspace_file')), '/workspace/src/main.go');
     await page.locator('[data-workspace-tab="changes"]').click();
     await page.locator('.workspace-commit-message').fill('fixture commit');
     await page.evaluate(() => window.confirm = () => true);
@@ -251,6 +289,38 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     assert.equal(await page.locator('.workspace-markdown h1').textContent(), 'Actualizado');
     await page.close();
   }
+});
+
+// Objetivo: restaurar el archivo al recargar sin borrar la ruta ni parámetros de la sesión.
+// Flujo: abrir archivo → F5 → mismo contenido → cerrar visor sin borrar sesión.
+test('file URL restores the viewer after reload', async (t) => {
+  const executablePath = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((candidate) => fs.existsSync(candidate));
+  if (!executablePath) return t.skip('Chromium is unavailable');
+  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.addInitScript(() => { window.state = { threadId: 'fixture' }; window.cachedThread = () => ({ thread: { cwd: '/workspace' } }); });
+  const html = `<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/panel.css"><main><section class="topbar"></section><a id="file" href="/api/files?path=%2Fworkspace%2Fa%20b.go">Archivo</a></main><aside id="workspace-aside" class="workspace-aside" hidden><header><h2 class="workspace-file-name"></h2><button class="workspace-close">Cerrar</button></header><nav><button data-workspace-tab="files">Archivos</button><button data-workspace-tab="changes">Cambios</button></nav><div class="workspace-files-view"><nav id="workspace-tree" class="workspace-tree"></nav><section class="workspace-preview"></section></div><section class="workspace-git-view" hidden><div class="workspace-changes"></div><textarea class="workspace-commit-message"></textarea><button class="workspace-refresh"></button><button class="workspace-commit"></button></section><p class="workspace-status"></p></aside><script src="/panel.js" defer></script>`;
+  await page.route('http://workspace.test/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/thread/fixture') return route.fulfill({ contentType: 'text/html', body: html });
+    if (url.pathname === '/panel.js') return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(panelModule, 'utf8') });
+    if (url.pathname === '/panel.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync(panelStyles, 'utf8') });
+    if (url.pathname === '/api/workspace/file') return route.fulfill({ json: { path: 'a b.go', content: 'package restored', revision: 'one' } });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto('http://workspace.test/thread/fixture?other=keep');
+  await page.locator('#file').click();
+  await page.locator('.workspace-code').waitFor({ state: 'visible' });
+  assert.equal(new URL(page.url()).searchParams.get('workspace_file'), '/workspace/a b.go');
+  await page.reload();
+  await page.locator('.workspace-code').waitFor({ state: 'visible' });
+  assert.match(await page.locator('.workspace-code').textContent(), /package restored/);
+  assert.equal(new URL(page.url()).pathname, '/thread/fixture');
+  assert.equal(new URL(page.url()).searchParams.get('other'), 'keep');
+  await page.locator('.workspace-close').click();
+  assert.equal(new URL(page.url()).searchParams.has('workspace_file'), false);
+  assert.equal(new URL(page.url()).searchParams.get('other'), 'keep');
 });
 
 // Objetivo: impedir que el árbol o Git usen la carpeta del proceso cuando el cwd de sesión es desconocido.

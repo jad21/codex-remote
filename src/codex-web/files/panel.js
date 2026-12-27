@@ -48,6 +48,10 @@
   });
   setTreeHidden(false);
   const changes = aside.querySelector('.workspace-changes');
+  const commitTools = aside.querySelector('.workspace-commit-tools');
+  // El diff vive en Cambios; así el usuario no pierde el contexto de Git.
+  const gitDiffView = document.createElement('section'); gitDiffView.className = 'workspace-git-diff-view'; gitDiffView.hidden = true;
+  changes.after(gitDiffView);
   const status = aside.querySelector('.workspace-status');
   const commitMessage = aside.querySelector('.workspace-commit-message');
   const commitButton = aside.querySelector('.workspace-commit');
@@ -60,6 +64,10 @@
   setGitIcon(refreshButton, 'Actualizar cambios', 'M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 12-2L20 12M4 12l2.5 5a7 7 0 0 0 12-2');
   setGitIcon(commitButton, 'Crear commit', 'M3 12h6m6 0h6M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z');
   const unsavedDialog = document.getElementById('workspace-unsaved-dialog');
+  const changesToggle = document.createElement('button'); changesToggle.type = 'button'; changesToggle.className = 'workspace-changes-toggle';
+  changes.before(changesToggle);
+  let changesTreeMode = false;
+  let expandedChangeDirs = null;
   const panelState = { tab: 'files', cwd: null, root: '', selected: '', file: null, dirty: false, git: null, dir: '.' };
 
   const sessionCwd = () => {
@@ -70,6 +78,21 @@
     return null;
   };
   const query = (path) => `?path=${encodeURIComponent(path || '.')}`;
+  // Conservar la navegación de sesión y solo los datos necesarios para restaurar el visor.
+  function updateFileLocation(path = '', line = 0, attachmentHref = '') {
+    const url = new URL(location.href);
+    for (const key of ['workspace_file', 'workspace_line', 'workspace_attachment', 'workspace_name']) url.searchParams.delete(key);
+    if (path) {
+      url.searchParams.set('workspace_file', path);
+      if (line > 0) url.searchParams.set('workspace_line', String(line));
+      if (attachmentHref) {
+        url.searchParams.set('workspace_attachment', '1');
+        const name = new URL(attachmentHref, location.href).searchParams.get('name');
+        if (name) url.searchParams.set('workspace_name', name);
+      }
+    }
+    history.replaceState(history.state, '', url.href);
+  }
   const api = async (url, options) => {
     const response = await fetch(url, { cache: 'no-store', ...options });
     if (!response.ok) {
@@ -153,6 +176,7 @@
   async function closeAside() {
     if (!await confirmPendingChanges()) return;
     panelState.dirty = false; panelState.file = null; aside.hidden = true;
+    updateFileLocation();
     document.querySelector('.shell')?.classList.remove('workspace-aside-open');
   }
   function selectTab(tab) {
@@ -160,7 +184,12 @@
     tabs.forEach((button) => button.setAttribute('aria-selected', String(button.dataset.workspaceTab === tab)));
     aside.querySelector('.workspace-files-view').hidden = tab !== 'files';
     aside.querySelector('.workspace-git-view').hidden = tab !== 'changes';
-    if (tab === 'changes') void refreshGit();
+    if (tab === 'changes') { showChangesList(); void refreshGit(); }
+  }
+
+  function showChangesList() {
+    gitDiffView.hidden = true; changes.hidden = false; changesToggle.hidden = false;
+    if (commitTools) commitTools.hidden = false;
   }
 
   function toTreeNodes(entries) {
@@ -272,7 +301,9 @@
       path = cwd.startsWith('/') ? `${cwd.replace(/\/$/, '')}/${path}` : path;
     }
     if (!await confirmPendingChanges()) return;
+    updateFileLocation(path, line, attachmentHref);
     panelState.selected = path; panelState.dirty = false; showAside('files');
+    document.querySelector('.workspace-open')?.setAttribute('aria-expanded', 'true');
     filesView.classList.add('has-preview');
     if (window.matchMedia('(max-width: 700px)').matches) setTreeHidden(true);
     const head = aside.querySelector('.workspace-file-name'); head.textContent = path;
@@ -336,19 +367,56 @@
     }
   }
 
+  // Objetivo: agrupar cambios por carpeta sin alterar sus rutas ni acciones Git.
+  function changesAsTree(files, repository) {
+    const root = []; const directories = new Map();
+    const prefix = repository && repository !== '.' ? `${repository.replace(/\/$/, '')}/` : '';
+    for (const file of files) {
+      const display = prefix && file.path.startsWith(prefix) ? file.path.slice(prefix.length) : file.path;
+      const segments = display.split('/'); const name = segments.pop(); let nodes = root; let path = '';
+      for (const segment of segments) {
+        path = path ? `${path}/${segment}` : segment;
+        if (!directories.has(path)) { const node = { id: `dir:${path}`, name: segment, directory: true, children: [] }; directories.set(path, node); nodes.push(node); }
+        nodes = directories.get(path).children;
+      }
+      nodes.push({ id: `file:${file.path}`, name, file });
+    }
+    return root;
+  }
+  function renderChanges() {
+    const files = panelState.git?.files || [];
+    if (changesTreeMode && changes.querySelector('[role="tree"]')) expandedChangeDirs = new Set([...changes.querySelectorAll('li.expanded[data-id^="dir:"]')].map((item) => item.dataset.id));
+    changes.replaceChildren();
+    setGitIcon(changesToggle, changesTreeMode ? 'Mostrar cambios en lista' : 'Mostrar cambios en árbol', changesTreeMode ? 'M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11' : 'M4 4v14h5M4 8h5M9 5h10v6H9zm0 10h10v6H9z');
+    const renderFile = (file, name) => {
+      const row = document.createElement('div'); row.className = `workspace-change${file.staged === 'deleted' || file.worktree === 'deleted' ? ' is-deleted' : file.staged === 'added' || file.worktree === 'untracked' ? ' is-added' : ''}`;
+      const open = document.createElement('button'); open.type = 'button'; open.textContent = `${name} · ${file.staged || '—'} / ${file.worktree || '—'}`; open.title = file.path; open.addEventListener('click', () => void openDiff(file.path, Boolean(file.staged)));
+      const stage = document.createElement('button'); stage.type = 'button'; stage.className = 'workspace-stage'; setGitIcon(stage, `${file.staged ? 'Quitar del stage' : 'Agregar al stage'} ${file.path}`, file.staged ? 'M5 12h14' : 'M5 12h14M12 5v14'); stage.addEventListener('click', async () => { try { await api(`/api/git/${file.staged ? 'unstage' : 'stage'}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path:file.path}) }); await refreshGit(); } catch(error) { setStatus(`Git: ${error.message}`); } });
+      row.append(open, stage); return row;
+    };
+    if (!changesTreeMode || typeof window.Treeview !== 'function') {
+      for (const file of files) changes.append(renderFile(file, file.path));
+      if (changesTreeMode) setStatus('Vista en árbol no disponible; se muestran los cambios en lista.');
+      return;
+    }
+    const container = document.createElement('div'); container.id = 'workspace-changes-tree'; container.className = 'workspace-tree'; changes.append(container);
+    new window.Treeview({ containerId: container.id, data: changesAsTree(files, panelState.git.repository), nodeSelectionEnabled: false, initiallyExpanded: true, onRenderNode: (node, wrapper) => {
+      if (node.directory) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'workspace-node'; button.textContent = node.name; button.setAttribute('aria-label', `Carpeta ${node.name}`); button.addEventListener('click', () => wrapper.querySelector('.treeview-expander')?.click()); wrapper.append(button);
+      } else wrapper.append(renderFile(node.file, node.name));
+    } });
+    if (expandedChangeDirs) container.querySelectorAll('li.expanded[data-id^="dir:"]').forEach((item) => { if (!expandedChangeDirs.has(item.dataset.id)) item.querySelector(':scope > .treeview-node-content > .treeview-expander')?.click(); });
+  }
+  changesToggle.addEventListener('click', () => { changesTreeMode = !changesTreeMode; renderChanges(); });
+  setGitIcon(changesToggle, 'Mostrar cambios en árbol', 'M4 4v14h5M4 8h5M9 5h10v6H9zm0 10h10v6H9z');
+
   async function refreshGit() {
     panelState.cwd = sessionCwd();
     if (!panelState.cwd) { panelState.git = null; changes.replaceChildren(); commitButton.disabled = true; setStatus('Git no disponible: no se conoce el directorio de la sesión.'); return; }
     setStatus('Actualizando Git…');
     try {
       const result = await api(`/api/git/status${query(panelState.cwd)}`); panelState.git = result;
-      changes.replaceChildren();
-      for (const file of result.files || []) {
-        const row = document.createElement('div'); row.className = `workspace-change${file.staged === 'deleted' || file.worktree === 'deleted' ? ' is-deleted' : file.staged === 'added' || file.worktree === 'untracked' ? ' is-added' : ''}`;
-        const open = document.createElement('button'); open.type = 'button'; open.textContent = `${file.path} · ${file.staged || '—'} / ${file.worktree || '—'}`; open.addEventListener('click', () => void openDiff(file.path, Boolean(file.staged)));
-        const stage = document.createElement('button'); stage.type = 'button'; stage.className = 'workspace-stage'; setGitIcon(stage, `${file.staged ? 'Quitar del stage' : 'Agregar al stage'} ${file.path}`, file.staged ? 'M5 12h14' : 'M5 12h14M12 5v14'); stage.addEventListener('click', async () => { try { await api(`/api/git/${file.staged ? 'unstage' : 'stage'}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path:file.path}) }); await refreshGit(); } catch(error) { setStatus(`Git: ${error.message}`); } });
-        row.append(open, stage); changes.append(row);
-      }
+      renderChanges();
       commitButton.disabled = !(result.files || []).some((file) => file.staged) || !commitMessage.value.trim();
       setStatus(`${result.files?.length || 0} cambios · repositorio ${result.repository}`);
     } catch (error) { changes.replaceChildren(); commitButton.disabled = true; setStatus(`Git no disponible: ${error.message}`); }
@@ -357,13 +425,22 @@
   async function openDiff(path, staged) {
     if (!await confirmPendingChanges()) return;
     if (!sessionCwd() || sessionCwd() !== panelState.cwd) { setStatus('Diff no disponible: cambió la sesión o no se conoce su directorio.'); return; }
-    selectTab('files');
     try {
+      if (!path.startsWith('/') && !panelState.root) await loadTree(panelState.cwd);
+      if (!path.startsWith('/') && !panelState.root) throw new Error('No se pudo determinar la raíz del espacio de trabajo.');
       const absolute = path.startsWith('/') ? path : `${panelState.root.replace(/\/$/, '')}/${path}`;
       const result = await api(`/api/git/diff${query(absolute)}&staged=${staged}`);
+      if (!sessionCwd() || sessionCwd() !== panelState.cwd) throw new Error('Cambió la sesión mientras se cargaba el diff.');
       const pre = document.createElement('pre'); pre.className = 'workspace-diff';
-      for (const line of result.diff.split('\n')) { const span = document.createElement('span'); span.className = line.startsWith('+') ? 'diff-added' : line.startsWith('-') ? 'diff-deleted' : ''; span.textContent = `${line}\n`; pre.append(span); }
-      preview.replaceChildren(pre); aside.querySelector('.workspace-file-name').textContent = path;
+      if (!result.diff) pre.textContent = 'No hay diferencias de texto para mostrar.';
+      else for (const line of result.diff.split('\n')) { const span = document.createElement('span'); span.className = line.startsWith('+') ? 'diff-added' : line.startsWith('-') ? 'diff-deleted' : ''; span.textContent = `${line}\n`; pre.append(span); }
+      const toolbar = document.createElement('div'); toolbar.className = 'workspace-file-tools';
+      const back = document.createElement('button'); back.type = 'button'; setGitIcon(back, 'Volver a cambios', 'M15 18l-6-6 6-6M9 12h11'); back.addEventListener('click', showChangesList); toolbar.append(back);
+      const open = document.createElement('button'); open.type = 'button'; setGitIcon(open, 'Ver archivo', 'M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h8');
+      open.addEventListener('click', async () => { await openFile(absolute); if (panelState.tab === 'files') { gitDiffView.replaceChildren(); showChangesList(); } }); toolbar.append(open);
+      updateFileLocation(absolute);
+      gitDiffView.replaceChildren(toolbar, pre); changes.hidden = true; changesToggle.hidden = true; if (commitTools) commitTools.hidden = true; gitDiffView.hidden = false;
+      aside.querySelector('.workspace-file-name').textContent = path; setStatus(`Diff: ${path}`);
     } catch (error) { setStatus(`No se pudo cargar el diff: ${error.message}`); }
   }
 
@@ -432,4 +509,16 @@
     if (threads) new MutationObserver(syncThread).observe(threads, { childList: true, attributes: true, subtree: true });
   }
   document.addEventListener('codex-thread-selected', (event) => { panelState.cwd = event.detail?.cwd || sessionCwd(); if (!aside.hidden) void loadTree(panelState.cwd); });
+  const fileParams = new URLSearchParams(location.search);
+  const restoredPath = fileParams.get('workspace_file');
+  if (restoredPath && restoredPath.startsWith('/') && restoredPath.length <= 4096 && !restoredPath.includes('\0')) {
+    const restoredLine = Number(fileParams.get('workspace_line')) || 0;
+    let attachmentHref = '';
+    if (fileParams.get('workspace_attachment') === '1') {
+      const params = new URLSearchParams({ path: restoredPath });
+      const name = fileParams.get('workspace_name'); if (name) params.set('name', name);
+      attachmentHref = `/api/attachments?${params}`;
+    }
+    void openFile(restoredPath, restoredLine, attachmentHref);
+  }
 })();
