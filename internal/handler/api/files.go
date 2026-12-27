@@ -16,6 +16,7 @@ func RegisterFiles(mux *http.ServeMux, settings config.Settings, connector model
 	mux.HandleFunc("GET /api/files", func(w http.ResponseWriter, r *http.Request) {
 		serveWorkspaceFile(w, r, settings)
 	})
+	RegisterWorkspace(mux, settings)
 	mux.HandleFunc("GET /api/attachments", func(w http.ResponseWriter, r *http.Request) {
 		serveAttachment(w, r, settings)
 	})

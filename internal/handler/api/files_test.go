@@ -156,6 +156,12 @@ func TestUploadAndAttachmentPreview(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="photo.png"`) {
 		t.Fatalf("manifest display name: status=%d disposition=%q", response.Code, response.Header().Get("Content-Disposition"))
 	}
+	request = httptest.NewRequest(http.MethodHead, "/api/attachments?path="+result.Files[0].GetPath()+"&name=wrong-name.bin", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Header().Get("Content-Disposition"), `filename="photo.png"`) || response.Body.Len() != 0 {
+		t.Fatalf("attachment availability probe: status=%d headers=%v body=%q", response.Code, response.Header(), response.Body.String())
+	}
 	request = httptest.NewRequest(http.MethodGet, "/api/attachments?path="+result.Files[0].GetPath()+"&preview=1", nil)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

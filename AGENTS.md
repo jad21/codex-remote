@@ -29,6 +29,7 @@
 - Las conversaciones de subagentes son de solo lectura para mensajes e instrucciones: permiten consultar historial y volver al principal, pero no escribirles ni iniciar turnos desde esta interfaz. Se permite ajustar modelo y esfuerzo únicamente para turnos posteriores mediante una capacidad del daemon confirmada y sobre el hijo identificado; nunca modificar el hilo principal ni insinuar que cambia el turno activo. Preserva el borrador y los adjuntos del principal al navegar.
 - No muestres toast de finalización para subagentes; usa el indicador de resultados sin leer en el botón de subagentes. Los avisos de la sesión principal deben poder cerrarse sin marcar el resultado como leído y sin abrir la conversación accidentalmente.
 - Los controles deben funcionar en móvil y escritorio, con nombres accesibles, foco y teclado. Los colores no deben ser la única forma de comunicar estados. Preserva la actualización de títulos por WebSocket y los títulos completos de sesión.
+- Diseña los botones sin borde y prefiere iconos para sus acciones; conserva nombres accesibles y un indicador de foco visible.
 - La funcionalidad de cola de mensajes y la validación de preguntas estructuradas están documentadas como diseño pendiente en el plan; no las des por implementadas.
 
 ## Seguimiento y validación

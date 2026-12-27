@@ -1,0 +1,90 @@
+.workspace-aside { position: fixed; inset: 0 0 0 auto; z-index: 80; display: flex; flex-direction: column; width: min(44rem, 48vw); min-width: 20rem; color: var(--text, #e8e8e8); background: var(--panel-bg, #17191c); border-left: 1px solid var(--border, #555); box-shadow: -1rem 0 3rem rgb(0 0 0 / 24%); }
+.workspace-aside[hidden] { display: none; }
+.workspace-aside-header, .workspace-aside-tabs, .workspace-file-tools, .workspace-commit-tools { display: flex; align-items: center; gap: .5rem; padding: .65rem; border-bottom: 1px solid var(--border, #555); }
+.workspace-aside-header h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
+.workspace-aside-tabs [aria-selected="true"] { border-color: var(--focus, #4b8bf4); color: var(--focus, #4b8bf4); }
+.workspace-aside-body { flex: 1; min-height: 0; overflow: auto; }
+.workspace-files-view { display: grid; grid-template-columns: minmax(0, var(--workspace-tree-width, 36%)) 12px minmax(0, 1fr); height: 100%; }
+.workspace-files-view.tree-collapsed { grid-template-columns: 0 12px minmax(0, 1fr); }
+/* Las columnas deben conservar su posición aun cuando el árbol esté oculto. */
+.workspace-files-view > .workspace-tree { grid-column: 1; grid-row: 1; }
+.workspace-files-view > .workspace-tree-divider { grid-column: 2; grid-row: 1; }
+.workspace-files-view > .workspace-preview { grid-column: 3; grid-row: 1; }
+.workspace-tree[hidden] { display: none; }
+/* Separador táctil y accesible: permite redimensionar sin perder el árbol. */
+.workspace-tree-divider { position: relative; min-width: 0; cursor: col-resize; touch-action: none; border-left: 1px solid var(--border, #555); }
+.workspace-tree-divider:focus-visible, .workspace-tree-toggle:focus-visible, .workspace-file-tools button:focus-visible { outline: 2px solid var(--focus, #4b8bf4); outline-offset: -2px; }
+.workspace-tree-toggle { position: absolute; top: 50%; left: 50%; z-index: 1; width: 24px; height: 32px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: .3rem; color: var(--text, #eee); background: var(--panel-bg, #17191c); font-size: 1.2rem; cursor: pointer; }
+.tree-collapsed .workspace-tree-toggle { left: 0; transform: translateY(-50%); }
+.workspace-file-tools button { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; padding: .4rem; border: 0; color: inherit; background: transparent; cursor: pointer; }
+.workspace-file-tools button svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-tree { min-width: 0; overflow: auto; padding: .4rem; border-right: 1px solid var(--border, #555); }
+.workspace-tree.custom-treeview-wrapper { max-width: none; margin: 0; padding: .35rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.workspace-tree ul { padding-left: .8rem; list-style: none; }
+.workspace-tree li { margin: .1rem 0; color: var(--text, #e8e8e8); }
+.workspace-tree > ul { padding-left: 0; }
+.workspace-tree .treeview-node-content { gap: .15rem; min-width: 0; padding: .12rem 0; border-radius: .35rem; }
+.workspace-tree .treeview-node-content:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.workspace-tree .treeview-expander { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; min-height: 2.25rem; border: 0; border-radius: .3rem; color: inherit; background: transparent; cursor: pointer; font-size: 0; }
+/* La carpeta representa el estado expandido sin duplicar un signo +. */
+.workspace-tree .treeview-expander::before { content: '📁'; font-size: 1rem; }
+.workspace-tree .treeview-expander[aria-expanded="true"]::before { content: '📂'; }
+.workspace-tree .treeview-expander:focus-visible, .workspace-node:focus-visible { outline: 2px solid var(--focus, #4b8bf4); outline-offset: 1px; }
+.workspace-tree .treeview-expander-placeholder { flex: 0 0 1.7rem; }
+.workspace-tree .workspace-node, .workspace-change button:first-child { min-width: 0; width: 100%; padding: .25rem .4rem; overflow: hidden; border: 0; color: inherit; background: transparent; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.workspace-tree .workspace-node { display: flex; align-items: center; gap: .45rem; min-height: 2.25rem; }
+.workspace-file-icon { display: inline-flex; flex: 0 0 1.5rem; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.35rem; border-radius: .25rem; color: var(--muted, #9ba1a8); background: color-mix(in srgb, currentColor 10%, transparent); font-size: .68rem; font-weight: 700; }
+.workspace-file-icon.is-folder { color: #e0ad54; }
+.workspace-tree .workspace-node > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.workspace-node:disabled { cursor: not-allowed; }
+.workspace-tree .treeview-node-content.not-selectable { opacity: .75; }
+.workspace-tree .treeview-node-content:has(.workspace-node.is-added), .workspace-tree .treeview-node-content:has(.workspace-node.is-modified) { color: #45bd77; }
+.workspace-tree .workspace-tree-placeholder { font-style: italic; }
+.workspace-node.is-added, .workspace-change.is-added { color: #45bd77; }
+.workspace-node:disabled { opacity: .55; }
+.workspace-preview { min-width: 0; padding: .7rem; overflow: auto; }
+.workspace-file-tools { padding: 0 0 .5rem; }
+.workspace-file-name { flex: 1; min-width: 0; }
+.workspace-code, .workspace-editor, .workspace-diff { width: 100%; min-height: 18rem; margin: 0; padding: .75rem; overflow: auto; border: 1px solid var(--border, #555); border-radius: .4rem; color: var(--text, #e8e8e8); background: var(--composer-bg, #101214); font: .82rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; white-space: pre; }
+.workspace-line { display: inline; white-space: pre; }
+.workspace-code.is-wrapped, .workspace-code.is-wrapped .workspace-line, .workspace-editor.is-wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-file-tools button[hidden], .workspace-markdown[hidden] { display: none; }
+.workspace-markdown { min-width: 0; overflow-wrap: anywhere; color: var(--text, #e8e8e8); }
+.workspace-markdown pre, .workspace-markdown .table-scroll { max-width: 100%; overflow: auto; }
+.workspace-markdown img { max-width: 100%; height: auto; }
+.workspace-line-number { display: inline-block; width: 3.5em; margin-right: 1em; color: var(--muted, #9ba1a8); text-align: right; user-select: none; }
+.workspace-editor { display: block; resize: vertical; }
+.workspace-editor[hidden], .workspace-files-view[hidden], .workspace-git-view[hidden] { display: none; }
+.syntax-keyword { color: #c792ea; }.syntax-string { color: #c3e88d; }.syntax-comment { color: #8292a2; }.syntax-number { color: #f78c6c; }.syntax-function { color: #82aaff; }.syntax-property { color: #f07178; }.syntax-tag { color: #f07178; }
+.workspace-git-view { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.workspace-changes { flex: 1; overflow: auto; padding: .5rem; }
+.workspace-change { display: flex; align-items: center; gap: .4rem; padding: .2rem; }
+.workspace-change.is-deleted { color: #ef6262; }
+.workspace-change button:first-child { flex: 1; }.workspace-change button:last-child { min-width: 2rem; }
+/* Acciones Git sin borde, con área táctil y foco visible. */
+.workspace-stage, .workspace-commit-tools button { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; padding: .5rem; border: 0; border-radius: .35rem; color: inherit; background: transparent; cursor: pointer; }
+.workspace-stage svg, .workspace-commit-tools button svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-stage:focus-visible, .workspace-commit-tools button:focus-visible { outline: 2px solid var(--focus, #4b8bf4); outline-offset: -2px; }
+.workspace-commit-tools button:disabled { opacity: .45; cursor: not-allowed; }
+.workspace-diff .diff-added { color: #45bd77; }.workspace-diff .diff-deleted { color: #ef6262; }
+.workspace-commit-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; border-top: 1px solid var(--border, #555); border-bottom: 0; }
+.workspace-commit-message { grid-column: 1 / -1; width: 100%; }
+.workspace-refresh { grid-column: 2; }
+.workspace-status { min-height: 1.5rem; margin: 0; padding: .4rem .65rem; color: var(--muted, #9ba1a8); border-top: 1px solid var(--border, #555); font-size: .8rem; }
+.workspace-open { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-left: auto; padding: .45rem; border: 0; color: inherit; background: transparent; }
+.workspace-open:hover, .workspace-open:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }
+.workspace-open svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-unsaved-dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--border, #555); border-radius: .75rem; color: var(--text, #e8e8e8); background: var(--panel-bg, #17191c); }
+.workspace-unsaved-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.workspace-unsaved-dialog button { margin: .25rem; }
+.workspace-media-preview { width: 100%; min-height: 20rem; border: 0; }
+.workspace-attachment-image { display: block; max-width: 100%; max-height: calc(100vh - 9rem); margin: .75rem auto 0; object-fit: contain; }
+@media (min-width: 701px) {
+  .shell.workspace-aside-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) minmax(20rem, min(44rem, 42vw)); }
+  .shell.workspace-aside-open > .workspace-aside { position: relative; inset: auto; grid-column: 3; grid-row: 1; width: auto; min-width: 0; height: 100%; border-left: 1px solid var(--border, #555); box-shadow: none; }
+}
+@media (max-width: 700px) {
+  .workspace-aside { width: 100vw; min-width: 0; border-left: 0; }
+  /* Sin archivo seleccionado el árbol ocupa el espacio del visor vacío. */
+  .workspace-files-view:not(.has-preview):not(.tree-manually-sized):not(.tree-collapsed) { grid-template-columns: minmax(0, 1fr) 12px 0; }
+}
