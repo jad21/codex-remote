@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -29,10 +30,11 @@ func TestAccessCodeProtectsApplicationRoutes(t *testing.T) {
 		UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176", AccessCode: "000042",
 		StateDir: filepath.Join(t.TempDir(), "state"),
 	}
-	handler, err := New(settings)
+	services, err := NewWithServices(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
+	handler := services.Handler
 	page := httptest.NewRecorder()
 	pageRequest := httptest.NewRequest(http.MethodGet, "http://codex.test/", nil)
 	pageRequest.Header.Set("Accept", "text/html")
@@ -127,5 +129,65 @@ func TestAccessCodeProtectsApplicationRoutes(t *testing.T) {
 	handler.ServeHTTP(apiAfterLogout, apiRequest)
 	if apiAfterLogout.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked session API status=%d", apiAfterLogout.Code)
+	}
+}
+
+func TestPushRegistrationRequiresSessionAndSameOrigin(t *testing.T) {
+	// Objetivo: comprobar que el endpoint FCM solo muta tokens tras sesión válida y origen coincidente.
+	// Mermaid: flowchart LR; U[sin cookie] -->|401| X[denegar]; C[cookie válida] --> O{same-origin?}; O -->|no| F[403]; O -->|sí| P[alta/baja Protobuf 204]
+	settings := Config{StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web", InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md", DefaultCWD: "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(), UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176", AccessCode: "000042", StateDir: filepath.Join(t.TempDir(), "state")}
+	services, err := NewWithServices(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := services.Handler
+	body := protowire.AppendTag(nil, 1, protowire.BytesType)
+	body = protowire.AppendString(body, "fcm/token+with=opaque-1234567890")
+	request := func(method, origin string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "http://codex.test/api/push/registrations", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/protobuf")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+	if response := request(http.MethodPost, "http://codex.test", nil); response.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated registration status=%d", response.Code)
+	}
+	loginBody, err := proto.Marshal(&protocol.AuthSessionRequest{Code: "000042"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := httptest.NewRequest(http.MethodPost, "http://codex.test/auth/session", bytes.NewReader(loginBody))
+	login.Header.Set("Origin", "http://codex.test")
+	login.Header.Set("Content-Type", "application/protobuf")
+	loggedIn := httptest.NewRecorder()
+	handler.ServeHTTP(loggedIn, login)
+	if loggedIn.Code != http.StatusOK || len(loggedIn.Result().Cookies()) != 1 {
+		t.Fatalf("login status=%d", loggedIn.Code)
+	}
+	cookie := loggedIn.Result().Cookies()[0]
+	if response := request(http.MethodPost, "https://attacker.test", cookie); response.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin registration status=%d", response.Code)
+	}
+	if response := request(http.MethodPost, "http://codex.test", cookie); response.Code != http.StatusNoContent || response.Body.Len() != 0 {
+		t.Fatalf("same-origin registration status=%d body=%d", response.Code, response.Body.Len())
+	}
+	// The observer receives this same store instance from Services; read immediately, without reopening.
+	tokens, err := services.PushRegistrations.Tokens()
+	if err != nil || len(tokens) != 1 || tokens[0] != "fcm/token+with=opaque-1234567890" {
+		t.Fatalf("shared observer destinations=%d err=%v", len(tokens), err)
+	}
+	if response := request(http.MethodDelete, "http://codex.test", cookie); response.Code != http.StatusNoContent {
+		t.Fatalf("same-origin revocation status=%d", response.Code)
+	}
+	tokens, err = services.PushRegistrations.Tokens()
+	if err != nil || len(tokens) != 0 {
+		t.Fatalf("shared observer destinations after revocation=%d err=%v", len(tokens), err)
 	}
 }

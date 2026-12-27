@@ -114,6 +114,11 @@ function workspacePathPresentation(thread, labels = new Map()) {
     : { text: 'Ruta no disponible', accessibleName: 'Ruta de proyecto no disponible', title: '', available: false };
 }
 
+// Evita repetir el estado cuando ya identifica el grupo de la conversación.
+function threadMetadataText(timestamp, statusMode, running, status) {
+  return statusMode ? timestamp : `${timestamp} · ${running ? 'active' : status || 'unknown'}`;
+}
+
 // Amplía el sufijo hasta distinguir las carpetas que comparten nombre visible.
 function workspaceLabels(paths) {
   const parts = new Map(paths.map((path) => [path, path.split('/').filter(Boolean)]));
@@ -144,7 +149,7 @@ function summarizeWorkspace(threads, isActive, hasPending) {
   }), { active: 0, pending: 0 });
 }
 
-const workspaceGrouping = { groupByWorkspace, createWorkspaceVisibility, shouldHideUnloadedThread, createNotLoadedVisibility, workspaceLabel, workspaceLabels, summarizeWorkspace, workspacePathPresentation };
+const workspaceGrouping = { groupByWorkspace, createWorkspaceVisibility, shouldHideUnloadedThread, createNotLoadedVisibility, workspaceLabel, workspaceLabels, summarizeWorkspace, workspacePathPresentation, threadMetadataText };
 let workspaceStorage = null;
 try {
   if (typeof window !== 'undefined') workspaceStorage = window.localStorage;

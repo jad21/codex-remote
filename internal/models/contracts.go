@@ -37,6 +37,35 @@ type PinBroadcaster interface {
 	PublishPins(PinSnapshot)
 }
 
+// Tag is a user-defined conversation label with a stable identifier and validated color.
+type Tag struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// TagsSnapshot is the complete server-shared catalog and thread assignment state.
+type TagsSnapshot struct {
+	StoreID     string              `json:"storeId"`
+	Revision    int64               `json:"revision"`
+	Tags        []Tag               `json:"tags"`
+	Assignments map[string][]string `json:"assignments"`
+}
+
+// TagStore provides revision-checked atomic changes to the shared tag catalog.
+type TagStore interface {
+	Snapshot() (TagsSnapshot, error)
+	Create(string, string, string, int64) (TagsSnapshot, error)
+	Update(string, string, string, string, int64) (TagsSnapshot, error)
+	Delete(string, string, int64, int) (TagsSnapshot, int, error)
+	Assign(string, []string, string, int64) (TagsSnapshot, error)
+}
+
+// TagBroadcaster publishes committed catalog snapshots to connected browsers.
+type TagBroadcaster interface {
+	PublishTags(TagsSnapshot)
+}
+
 // SoundPreference is the instance-wide opt-in for sound notifications.
 type SoundPreference struct {
 	Enabled bool `json:"enabled"`
@@ -62,6 +91,29 @@ type SoundPreferenceStore interface {
 	Set(SoundPreference) (SoundPreference, error)
 	Volumes() (SoundVolumes, error)
 	SetVolume(SoundKind, int) (SoundVolumes, error)
+}
+
+// PushRegistrationStore persists shared Android FCM installation targets without user ownership.
+type PushRegistrationStore interface {
+	Register(token string) error
+	Remove(token string) error
+	Tokens() ([]string, error)
+}
+
+const PushEventTurnCompleted = "turn_completed"
+
+// PushNotification contains a confirmed event and non-message display metadata only.
+type PushNotification struct {
+	ThreadID  string
+	EventType string
+	Title     string
+	Body      string
+	CWD       string
+}
+
+// PushSender sends one confirmed terminal conversation notification to an installation.
+type PushSender interface {
+	Send(context.Context, string, PushNotification) error
 }
 
 // ThemePreference distinguishes an unset shared theme from an explicit system choice.

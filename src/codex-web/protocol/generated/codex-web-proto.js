@@ -4,44 +4,44 @@
 
     var $Reader = $protobuf.Reader, $Writer = $protobuf.Writer, $util = $protobuf.util;
     var $Object = $util.global.Object, $undefined = $util.global.undefined, $Error = $util.global.Error, $RangeError = $util.global.RangeError, $TypeError = $util.global.TypeError, $Boolean = $util.global.Boolean, $String = $util.global.String, $Array = $util.global.Array, $Number = $util.global.Number, $parseInt = $util.global.parseInt, $BigInt = $util.global.BigInt;
-    
+
     var $root = $protobuf.roots["CodexWebProto"] || ($protobuf.roots["CodexWebProto"] = {});
-    
+
     $root.codexweb = (function() {
-    
+
         var codexweb = {};
-    
+
         codexweb.v1 = (function() {
-    
+
             var v1 = {};
-    
+
             v1.JsonValue = (function() {
-    
+
                 var JsonValue = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 JsonValue.prototype.nullValue = null;
                 JsonValue.prototype.boolValue = null;
                 JsonValue.prototype.numberJson = null;
                 JsonValue.prototype.stringValue = null;
                 JsonValue.prototype.arrayValue = null;
                 JsonValue.prototype.objectValue = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(JsonValue.prototype, "kind", {
                     get: $util.oneOfGetter($oneOfFields = ["nullValue", "boolValue", "numberJson", "stringValue", "arrayValue", "objectValue"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 JsonValue.create = function(properties) {
                     return new JsonValue(properties);
                 };
-    
+
                 JsonValue.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -66,11 +66,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 JsonValue.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 JsonValue.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -156,13 +156,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 JsonValue.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 JsonValue.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -219,7 +219,7 @@
                     }
                     return null;
                 };
-    
+
                 JsonValue.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.JsonValue)
                         return object;
@@ -261,7 +261,7 @@
                     }
                     return message;
                 };
-    
+
                 JsonValue.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -302,29 +302,29 @@
                     }
                     return object;
                 };
-    
+
                 JsonValue.prototype.toJSON = function() {
                     return JsonValue.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 JsonValue.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.JsonValue";
                 };
-    
+
                 return JsonValue;
             })();
-    
+
             v1.JsonNull = (function() {
                 var valuesById = $Object.create(null), values = $Object.create(valuesById);
                 values[valuesById[0] = "JSON_NULL_UNSPECIFIED"] = 0;
                 values[valuesById[1] = "JSON_NULL_VALUE"] = 1;
                 return values;
             })();
-    
+
             v1.JsonArray = (function() {
-    
+
                 var JsonArray = function (properties) {
                     this.values = [];
                     if (properties)
@@ -332,13 +332,13 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 JsonArray.prototype.values = $util.emptyArray;
-    
+
                 JsonArray.create = function(properties) {
                     return new JsonArray(properties);
                 };
-    
+
                 JsonArray.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -354,11 +354,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 JsonArray.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 JsonArray.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -410,13 +410,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 JsonArray.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 JsonArray.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -435,7 +435,7 @@
                     }
                     return null;
                 };
-    
+
                 JsonArray.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.JsonArray)
                         return object;
@@ -458,7 +458,7 @@
                     }
                     return message;
                 };
-    
+
                 JsonArray.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -476,22 +476,22 @@
                     }
                     return object;
                 };
-    
+
                 JsonArray.prototype.toJSON = function() {
                     return JsonArray.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 JsonArray.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.JsonArray";
                 };
-    
+
                 return JsonArray;
             })();
-    
+
             v1.JsonObject = (function() {
-    
+
                 var JsonObject = function (properties) {
                     this.fields = {};
                     if (properties)
@@ -499,13 +499,13 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 JsonObject.prototype.fields = $util.emptyObject;
-    
+
                 JsonObject.create = function(properties) {
                     return new JsonObject(properties);
                 };
-    
+
                 JsonObject.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -523,11 +523,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 JsonObject.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 JsonObject.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -607,13 +607,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 JsonObject.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 JsonObject.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -633,7 +633,7 @@
                     }
                     return null;
                 };
-    
+
                 JsonObject.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.JsonObject)
                         return object;
@@ -658,7 +658,7 @@
                     }
                     return message;
                 };
-    
+
                 JsonObject.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -680,38 +680,38 @@
                     }
                     return object;
                 };
-    
+
                 JsonObject.prototype.toJSON = function() {
                     return JsonObject.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 JsonObject.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.JsonObject";
                 };
-    
+
                 return JsonObject;
             })();
-    
+
             v1.ApiError = (function() {
-    
+
                 var ApiError = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ApiError.prototype.code = "";
                 ApiError.prototype.message = "";
                 ApiError.prototype.details = null;
                 ApiError.prototype.retryable = false;
-    
+
                 ApiError.create = function(properties) {
                     return new ApiError(properties);
                 };
-    
+
                 ApiError.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -732,11 +732,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ApiError.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ApiError.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -813,13 +813,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ApiError.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ApiError.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -843,7 +843,7 @@
                             return "retryable: boolean expected";
                     return null;
                 };
-    
+
                 ApiError.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ApiError)
                         return object;
@@ -870,7 +870,7 @@
                             message.retryable = $Boolean(object.retryable);
                     return message;
                 };
-    
+
                 ApiError.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -895,33 +895,33 @@
                         object.retryable = message.retryable;
                     return object;
                 };
-    
+
                 ApiError.prototype.toJSON = function() {
                     return ApiError.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ApiError.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ApiError";
                 };
-    
+
                 return ApiError;
             })();
-    
+
             v1.Empty = (function() {
-    
+
                 var Empty = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 Empty.create = function(properties) {
                     return new Empty(properties);
                 };
-    
+
                 Empty.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -934,11 +934,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 Empty.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 Empty.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -979,13 +979,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 Empty.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 Empty.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -995,7 +995,7 @@
                         return "max depth exceeded";
                     return null;
                 };
-    
+
                 Empty.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.Empty)
                         return object;
@@ -1007,47 +1007,47 @@
                         throw $Error("max depth exceeded");
                     return new $root.codexweb.v1.Empty();
                 };
-    
+
                 Empty.toObject = function () {
                     return {};
                 };
-    
+
                 Empty.prototype.toJSON = function() {
                     return Empty.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 Empty.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.Empty";
                 };
-    
+
                 return Empty;
             })();
-    
+
             v1.ThreadListRequest = (function() {
-    
+
                 var ThreadListRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThreadListRequest.prototype.cursor = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(ThreadListRequest.prototype, "_cursor", {
                     get: $util.oneOfGetter($oneOfFields = ["cursor"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 ThreadListRequest.create = function(properties) {
                     return new ThreadListRequest(properties);
                 };
-    
+
                 ThreadListRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1062,11 +1062,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThreadListRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThreadListRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1117,13 +1117,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThreadListRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThreadListRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1139,7 +1139,7 @@
                     }
                     return null;
                 };
-    
+
                 ThreadListRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThreadListRequest)
                         return object;
@@ -1154,7 +1154,7 @@
                         message.cursor = $String(object.cursor);
                     return message;
                 };
-    
+
                 ThreadListRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -1167,22 +1167,22 @@
                         object.cursor = message.cursor;
                     return object;
                 };
-    
+
                 ThreadListRequest.prototype.toJSON = function() {
                     return ThreadListRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThreadListRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThreadListRequest";
                 };
-    
+
                 return ThreadListRequest;
             })();
-    
+
             v1.ThreadListResponse = (function() {
-    
+
                 var ThreadListResponse = function (properties) {
                     this.data = [];
                     if (properties)
@@ -1190,22 +1190,22 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThreadListResponse.prototype.data = $util.emptyArray;
                 ThreadListResponse.prototype.nextCursor = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(ThreadListResponse.prototype, "_nextCursor", {
                     get: $util.oneOfGetter($oneOfFields = ["nextCursor"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 ThreadListResponse.create = function(properties) {
                     return new ThreadListResponse(properties);
                 };
-    
+
                 ThreadListResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1223,11 +1223,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThreadListResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThreadListResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1286,13 +1286,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThreadListResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThreadListResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1317,7 +1317,7 @@
                     }
                     return null;
                 };
-    
+
                 ThreadListResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThreadListResponse)
                         return object;
@@ -1342,7 +1342,7 @@
                         message.nextCursor = $String(object.nextCursor);
                     return message;
                 };
-    
+
                 ThreadListResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -1362,35 +1362,35 @@
                         object.nextCursor = message.nextCursor;
                     return object;
                 };
-    
+
                 ThreadListResponse.prototype.toJSON = function() {
                     return ThreadListResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThreadListResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThreadListResponse";
                 };
-    
+
                 return ThreadListResponse;
             })();
-    
+
             v1.ThreadQuestionsRequest = (function() {
-    
+
                 var ThreadQuestionsRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThreadQuestionsRequest.prototype.threadId = "";
-    
+
                 ThreadQuestionsRequest.create = function(properties) {
                     return new ThreadQuestionsRequest(properties);
                 };
-    
+
                 ThreadQuestionsRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1405,11 +1405,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThreadQuestionsRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThreadQuestionsRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1462,13 +1462,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThreadQuestionsRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThreadQuestionsRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1481,7 +1481,7 @@
                             return "threadId: string expected";
                     return null;
                 };
-    
+
                 ThreadQuestionsRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThreadQuestionsRequest)
                         return object;
@@ -1497,7 +1497,7 @@
                             message.threadId = $String(object.threadId);
                     return message;
                 };
-    
+
                 ThreadQuestionsRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -1512,45 +1512,45 @@
                         object.threadId = message.threadId;
                     return object;
                 };
-    
+
                 ThreadQuestionsRequest.prototype.toJSON = function() {
                     return ThreadQuestionsRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThreadQuestionsRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThreadQuestionsRequest";
                 };
-    
+
                 return ThreadQuestionsRequest;
             })();
-    
+
             v1.ThreadQuestionsResponse = (function() {
-    
+
                 var ThreadQuestionsResponse = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThreadQuestionsResponse.prototype.threadId = "";
                 ThreadQuestionsResponse.prototype.turnId = null;
                 ThreadQuestionsResponse.prototype.pending = false;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(ThreadQuestionsResponse.prototype, "_turnId", {
                     get: $util.oneOfGetter($oneOfFields = ["turnId"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 ThreadQuestionsResponse.create = function(properties) {
                     return new ThreadQuestionsResponse(properties);
                 };
-    
+
                 ThreadQuestionsResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1569,11 +1569,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThreadQuestionsResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThreadQuestionsResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1642,13 +1642,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThreadQuestionsResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThreadQuestionsResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1670,7 +1670,7 @@
                             return "pending: boolean expected";
                     return null;
                 };
-    
+
                 ThreadQuestionsResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThreadQuestionsResponse)
                         return object;
@@ -1691,7 +1691,7 @@
                             message.pending = $Boolean(object.pending);
                     return message;
                 };
-    
+
                 ThreadQuestionsResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -1712,35 +1712,35 @@
                         object.pending = message.pending;
                     return object;
                 };
-    
+
                 ThreadQuestionsResponse.prototype.toJSON = function() {
                     return ThreadQuestionsResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThreadQuestionsResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThreadQuestionsResponse";
                 };
-    
+
                 return ThreadQuestionsResponse;
             })();
-    
+
             v1.ThreadIdRequest = (function() {
-    
+
                 var ThreadIdRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThreadIdRequest.prototype.threadId = "";
-    
+
                 ThreadIdRequest.create = function(properties) {
                     return new ThreadIdRequest(properties);
                 };
-    
+
                 ThreadIdRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1755,11 +1755,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThreadIdRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThreadIdRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1812,13 +1812,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThreadIdRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThreadIdRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1831,7 +1831,7 @@
                             return "threadId: string expected";
                     return null;
                 };
-    
+
                 ThreadIdRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThreadIdRequest)
                         return object;
@@ -1847,7 +1847,7 @@
                             message.threadId = $String(object.threadId);
                     return message;
                 };
-    
+
                 ThreadIdRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -1862,36 +1862,36 @@
                         object.threadId = message.threadId;
                     return object;
                 };
-    
+
                 ThreadIdRequest.prototype.toJSON = function() {
                     return ThreadIdRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThreadIdRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThreadIdRequest";
                 };
-    
+
                 return ThreadIdRequest;
             })();
-    
+
             v1.HistoryRequest = (function() {
-    
+
                 var HistoryRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryRequest.prototype.threadId = "";
                 HistoryRequest.prototype.cursor = "";
-    
+
                 HistoryRequest.create = function(properties) {
                     return new HistoryRequest(properties);
                 };
-    
+
                 HistoryRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -1908,11 +1908,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -1974,13 +1974,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -1996,7 +1996,7 @@
                             return "cursor: string expected";
                     return null;
                 };
-    
+
                 HistoryRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryRequest)
                         return object;
@@ -2015,7 +2015,7 @@
                             message.cursor = $String(object.cursor);
                     return message;
                 };
-    
+
                 HistoryRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2034,35 +2034,35 @@
                         object.cursor = message.cursor;
                     return object;
                 };
-    
+
                 HistoryRequest.prototype.toJSON = function() {
                     return HistoryRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryRequest";
                 };
-    
+
                 return HistoryRequest;
             })();
-    
+
             v1.HistoryRecord = (function() {
-    
+
                 var HistoryRecord = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryRecord.prototype.value = null;
-    
+
                 HistoryRecord.create = function(properties) {
                     return new HistoryRecord(properties);
                 };
-    
+
                 HistoryRecord.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -2077,11 +2077,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryRecord.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryRecord.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -2131,13 +2131,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryRecord.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryRecord.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -2152,7 +2152,7 @@
                     }
                     return null;
                 };
-    
+
                 HistoryRecord.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryRecord)
                         return object;
@@ -2170,7 +2170,7 @@
                     }
                     return message;
                 };
-    
+
                 HistoryRecord.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2185,35 +2185,35 @@
                         object.value = $root.codexweb.v1.JsonValue.toObject(message.value, options, _depth + 1);
                     return object;
                 };
-    
+
                 HistoryRecord.prototype.toJSON = function() {
                     return HistoryRecord.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryRecord.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryRecord";
                 };
-    
+
                 return HistoryRecord;
             })();
-    
+
             v1.HistoryFragment = (function() {
-    
+
                 var HistoryFragment = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryFragment.prototype.data = $util.newBuffer([]);
-    
+
                 HistoryFragment.create = function(properties) {
                     return new HistoryFragment(properties);
                 };
-    
+
                 HistoryFragment.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -2228,11 +2228,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryFragment.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryFragment.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -2285,13 +2285,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryFragment.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryFragment.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -2304,7 +2304,7 @@
                             return "data: buffer expected";
                     return null;
                 };
-    
+
                 HistoryFragment.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryFragment)
                         return object;
@@ -2323,7 +2323,7 @@
                                 message.data = object.data;
                     return message;
                 };
-    
+
                 HistoryFragment.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2344,35 +2344,35 @@
                         object.data = options.bytes === $String ? $util.base64.encode(message.data, 0, message.data.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.data) : message.data;
                     return object;
                 };
-    
+
                 HistoryFragment.prototype.toJSON = function() {
                     return HistoryFragment.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryFragment.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryFragment";
                 };
-    
+
                 return HistoryFragment;
             })();
-    
+
             v1.HistoryReset = (function() {
-    
+
                 var HistoryReset = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryReset.prototype.cursor = "";
-    
+
                 HistoryReset.create = function(properties) {
                     return new HistoryReset(properties);
                 };
-    
+
                 HistoryReset.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -2387,11 +2387,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryReset.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryReset.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -2444,13 +2444,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryReset.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryReset.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -2463,7 +2463,7 @@
                             return "cursor: string expected";
                     return null;
                 };
-    
+
                 HistoryReset.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryReset)
                         return object;
@@ -2479,7 +2479,7 @@
                             message.cursor = $String(object.cursor);
                     return message;
                 };
-    
+
                 HistoryReset.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2494,44 +2494,44 @@
                         object.cursor = message.cursor;
                     return object;
                 };
-    
+
                 HistoryReset.prototype.toJSON = function() {
                     return HistoryReset.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryReset.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryReset";
                 };
-    
+
                 return HistoryReset;
             })();
-    
+
             v1.HistoryHeader = (function() {
-    
+
                 var HistoryHeader = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryHeader.prototype.nextCursor = null;
                 HistoryHeader.prototype.reset = false;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(HistoryHeader.prototype, "_nextCursor", {
                     get: $util.oneOfGetter($oneOfFields = ["nextCursor"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 HistoryHeader.create = function(properties) {
                     return new HistoryHeader(properties);
                 };
-    
+
                 HistoryHeader.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -2548,11 +2548,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryHeader.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryHeader.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -2612,13 +2612,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryHeader.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryHeader.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -2637,7 +2637,7 @@
                             return "reset: boolean expected";
                     return null;
                 };
-    
+
                 HistoryHeader.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryHeader)
                         return object;
@@ -2655,7 +2655,7 @@
                             message.reset = $Boolean(object.reset);
                     return message;
                 };
-    
+
                 HistoryHeader.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2672,46 +2672,46 @@
                         object.reset = message.reset;
                     return object;
                 };
-    
+
                 HistoryHeader.prototype.toJSON = function() {
                     return HistoryHeader.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryHeader.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryHeader";
                 };
-    
+
                 return HistoryHeader;
             })();
-    
+
             v1.HistoryStreamRecord = (function() {
-    
+
                 var HistoryStreamRecord = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 HistoryStreamRecord.prototype.fragment = null;
                 HistoryStreamRecord.prototype.reset = null;
                 HistoryStreamRecord.prototype.error = null;
                 HistoryStreamRecord.prototype.complete = null;
                 HistoryStreamRecord.prototype.header = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(HistoryStreamRecord.prototype, "record", {
                     get: $util.oneOfGetter($oneOfFields = ["fragment", "reset", "error", "complete", "header"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 HistoryStreamRecord.create = function(properties) {
                     return new HistoryStreamRecord(properties);
                 };
-    
+
                 HistoryStreamRecord.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -2734,11 +2734,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 HistoryStreamRecord.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 HistoryStreamRecord.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -2817,13 +2817,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 HistoryStreamRecord.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 HistoryStreamRecord.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -2882,7 +2882,7 @@
                     }
                     return null;
                 };
-    
+
                 HistoryStreamRecord.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.HistoryStreamRecord)
                         return object;
@@ -2920,7 +2920,7 @@
                     }
                     return message;
                 };
-    
+
                 HistoryStreamRecord.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -2956,60 +2956,60 @@
                     }
                     return object;
                 };
-    
+
                 HistoryStreamRecord.prototype.toJSON = function() {
                     return HistoryStreamRecord.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 HistoryStreamRecord.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.HistoryStreamRecord";
                 };
-    
+
                 return HistoryStreamRecord;
             })();
-    
+
             v1.SearchRequest = (function() {
-    
+
                 var SearchRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SearchRequest.prototype.q = "";
                 SearchRequest.prototype.sort = "";
                 SearchRequest.prototype.from = null;
                 SearchRequest.prototype.to = null;
                 SearchRequest.prototype.timezone = "";
                 SearchRequest.prototype.limit = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(SearchRequest.prototype, "_from", {
                     get: $util.oneOfGetter($oneOfFields = ["from"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(SearchRequest.prototype, "_to", {
                     get: $util.oneOfGetter($oneOfFields = ["to"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(SearchRequest.prototype, "_limit", {
                     get: $util.oneOfGetter($oneOfFields = ["limit"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 SearchRequest.create = function(properties) {
                     return new SearchRequest(properties);
                 };
-    
+
                 SearchRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -3034,11 +3034,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SearchRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SearchRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -3130,13 +3130,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SearchRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SearchRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -3171,7 +3171,7 @@
                     }
                     return null;
                 };
-    
+
                 SearchRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SearchRequest)
                         return object;
@@ -3199,7 +3199,7 @@
                         message.limit = object.limit >>> 0;
                     return message;
                 };
-    
+
                 SearchRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -3227,29 +3227,29 @@
                         object.limit = message.limit;
                     return object;
                 };
-    
+
                 SearchRequest.prototype.toJSON = function() {
                     return SearchRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SearchRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SearchRequest";
                 };
-    
+
                 return SearchRequest;
             })();
-    
+
             v1.SearchMatch = (function() {
-    
+
                 var SearchMatch = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SearchMatch.prototype.threadId = "";
                 SearchMatch.prototype.turnId = "";
                 SearchMatch.prototype.itemId = "";
@@ -3263,11 +3263,11 @@
                 SearchMatch.prototype.createdAt = "";
                 SearchMatch.prototype.timestampSource = "";
                 SearchMatch.prototype.dateSource = "";
-    
+
                 SearchMatch.create = function(properties) {
                     return new SearchMatch(properties);
                 };
-    
+
                 SearchMatch.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -3306,11 +3306,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SearchMatch.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SearchMatch.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -3471,13 +3471,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SearchMatch.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SearchMatch.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -3526,7 +3526,7 @@
                             return "dateSource: string expected";
                     return null;
                 };
-    
+
                 SearchMatch.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SearchMatch)
                         return object;
@@ -3578,7 +3578,7 @@
                             message.dateSource = $String(object.dateSource);
                     return message;
                 };
-    
+
                 SearchMatch.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -3630,22 +3630,22 @@
                         object.dateSource = message.dateSource;
                     return object;
                 };
-    
+
                 SearchMatch.prototype.toJSON = function() {
                     return SearchMatch.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SearchMatch.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SearchMatch";
                 };
-    
+
                 return SearchMatch;
             })();
-    
+
             v1.SearchProgress = (function() {
-    
+
                 var SearchProgress = function (properties) {
                     this.results = [];
                     if (properties)
@@ -3653,7 +3653,7 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SearchProgress.prototype.results = $util.emptyArray;
                 SearchProgress.prototype.total = 0;
                 SearchProgress.prototype.truncated = false;
@@ -3663,11 +3663,11 @@
                 SearchProgress.prototype.totalThreads = 0;
                 SearchProgress.prototype.done = false;
                 SearchProgress.prototype.timezone = "";
-    
+
                 SearchProgress.create = function(properties) {
                     return new SearchProgress(properties);
                 };
-    
+
                 SearchProgress.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -3699,11 +3699,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SearchProgress.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SearchProgress.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -3827,13 +3827,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SearchProgress.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SearchProgress.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -3876,7 +3876,7 @@
                             return "timezone: string expected";
                     return null;
                 };
-    
+
                 SearchProgress.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SearchProgress)
                         return object;
@@ -3923,7 +3923,7 @@
                             message.timezone = $String(object.timezone);
                     return message;
                 };
-    
+
                 SearchProgress.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -3967,22 +3967,22 @@
                         object.timezone = message.timezone;
                     return object;
                 };
-    
+
                 SearchProgress.prototype.toJSON = function() {
                     return SearchProgress.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SearchProgress.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SearchProgress";
                 };
-    
+
                 return SearchProgress;
             })();
-    
+
             v1.SearchResponse = (function() {
-    
+
                 var SearchResponse = function (properties) {
                     this.results = [];
                     if (properties)
@@ -3990,7 +3990,7 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SearchResponse.prototype.results = $util.emptyArray;
                 SearchResponse.prototype.total = 0;
                 SearchResponse.prototype.truncated = false;
@@ -3998,11 +3998,11 @@
                 SearchResponse.prototype.skippedThreads = 0;
                 SearchResponse.prototype.timedOut = false;
                 SearchResponse.prototype.timezone = "";
-    
+
                 SearchResponse.create = function(properties) {
                     return new SearchResponse(properties);
                 };
-    
+
                 SearchResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -4030,11 +4030,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SearchResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SearchResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -4140,13 +4140,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SearchResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SearchResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -4183,7 +4183,7 @@
                             return "timezone: string expected";
                     return null;
                 };
-    
+
                 SearchResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SearchResponse)
                         return object;
@@ -4224,7 +4224,7 @@
                             message.timezone = $String(object.timezone);
                     return message;
                 };
-    
+
                 SearchResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -4262,44 +4262,44 @@
                         object.timezone = message.timezone;
                     return object;
                 };
-    
+
                 SearchResponse.prototype.toJSON = function() {
                     return SearchResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SearchResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SearchResponse";
                 };
-    
+
                 return SearchResponse;
             })();
-    
+
             v1.SearchStreamRecord = (function() {
-    
+
                 var SearchStreamRecord = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SearchStreamRecord.prototype.progress = null;
                 SearchStreamRecord.prototype.response = null;
                 SearchStreamRecord.prototype.error = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(SearchStreamRecord.prototype, "record", {
                     get: $util.oneOfGetter($oneOfFields = ["progress", "response", "error"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 SearchStreamRecord.create = function(properties) {
                     return new SearchStreamRecord(properties);
                 };
-    
+
                 SearchStreamRecord.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -4318,11 +4318,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SearchStreamRecord.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SearchStreamRecord.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -4387,13 +4387,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SearchStreamRecord.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SearchStreamRecord.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -4432,7 +4432,7 @@
                     }
                     return null;
                 };
-    
+
                 SearchStreamRecord.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SearchStreamRecord)
                         return object;
@@ -4460,7 +4460,7 @@
                     }
                     return message;
                 };
-    
+
                 SearchStreamRecord.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -4486,22 +4486,22 @@
                     }
                     return object;
                 };
-    
+
                 SearchStreamRecord.prototype.toJSON = function() {
                     return SearchStreamRecord.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SearchStreamRecord.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SearchStreamRecord";
                 };
-    
+
                 return SearchStreamRecord;
             })();
-    
+
             v1.PinsResponse = (function() {
-    
+
                 var PinsResponse = function (properties) {
                     this.threadIds = [];
                     if (properties)
@@ -4509,15 +4509,15 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 PinsResponse.prototype.storeId = "";
                 PinsResponse.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
                 PinsResponse.prototype.threadIds = $util.emptyArray;
-    
+
                 PinsResponse.create = function(properties) {
                     return new PinsResponse(properties);
                 };
-    
+
                 PinsResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -4537,11 +4537,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 PinsResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 PinsResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -4611,13 +4611,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 PinsResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 PinsResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -4640,7 +4640,7 @@
                     }
                     return null;
                 };
-    
+
                 PinsResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.PinsResponse)
                         return object;
@@ -4673,7 +4673,7 @@
                     }
                     return message;
                 };
-    
+
                 PinsResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -4708,44 +4708,44 @@
                     }
                     return object;
                 };
-    
+
                 PinsResponse.prototype.toJSON = function() {
                     return PinsResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 PinsResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.PinsResponse";
                 };
-    
+
                 return PinsResponse;
             })();
-    
+
             v1.PinUpdateRequest = (function() {
-    
+
                 var PinUpdateRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 PinUpdateRequest.prototype.threadId = "";
                 PinUpdateRequest.prototype.pinned = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(PinUpdateRequest.prototype, "_pinned", {
                     get: $util.oneOfGetter($oneOfFields = ["pinned"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 PinUpdateRequest.create = function(properties) {
                     return new PinUpdateRequest(properties);
                 };
-    
+
                 PinUpdateRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -4762,11 +4762,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 PinUpdateRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 PinUpdateRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -4826,13 +4826,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 PinUpdateRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 PinUpdateRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -4851,7 +4851,7 @@
                     }
                     return null;
                 };
-    
+
                 PinUpdateRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.PinUpdateRequest)
                         return object;
@@ -4869,7 +4869,7 @@
                         message.pinned = $Boolean(object.pinned);
                     return message;
                 };
-    
+
                 PinUpdateRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -4886,22 +4886,22 @@
                         object.pinned = message.pinned;
                     return object;
                 };
-    
+
                 PinUpdateRequest.prototype.toJSON = function() {
                     return PinUpdateRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 PinUpdateRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.PinUpdateRequest";
                 };
-    
+
                 return PinUpdateRequest;
             })();
-    
+
             v1.PinMigrationRequest = (function() {
-    
+
                 var PinMigrationRequest = function (properties) {
                     this.threadIds = [];
                     if (properties)
@@ -4909,13 +4909,13 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 PinMigrationRequest.prototype.threadIds = $util.emptyArray;
-    
+
                 PinMigrationRequest.create = function(properties) {
                     return new PinMigrationRequest(properties);
                 };
-    
+
                 PinMigrationRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -4931,11 +4931,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 PinMigrationRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 PinMigrationRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -4987,13 +4987,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 PinMigrationRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 PinMigrationRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5010,7 +5010,7 @@
                     }
                     return null;
                 };
-    
+
                 PinMigrationRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.PinMigrationRequest)
                         return object;
@@ -5030,7 +5030,7 @@
                     }
                     return message;
                 };
-    
+
                 PinMigrationRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -5048,43 +5048,43 @@
                     }
                     return object;
                 };
-    
+
                 PinMigrationRequest.prototype.toJSON = function() {
                     return PinMigrationRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 PinMigrationRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.PinMigrationRequest";
                 };
-    
+
                 return PinMigrationRequest;
             })();
-    
+
             v1.SoundPreference = (function() {
-    
+
                 var SoundPreference = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SoundPreference.prototype.enabled = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(SoundPreference.prototype, "_enabled", {
                     get: $util.oneOfGetter($oneOfFields = ["enabled"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 SoundPreference.create = function(properties) {
                     return new SoundPreference(properties);
                 };
-    
+
                 SoundPreference.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -5099,11 +5099,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SoundPreference.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SoundPreference.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -5154,13 +5154,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SoundPreference.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SoundPreference.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5176,7 +5176,7 @@
                     }
                     return null;
                 };
-    
+
                 SoundPreference.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SoundPreference)
                         return object;
@@ -5191,7 +5191,7 @@
                         message.enabled = $Boolean(object.enabled);
                     return message;
                 };
-    
+
                 SoundPreference.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -5204,44 +5204,44 @@
                         object.enabled = message.enabled;
                     return object;
                 };
-    
+
                 SoundPreference.prototype.toJSON = function() {
                     return SoundPreference.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SoundPreference.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SoundPreference";
                 };
-    
+
                 return SoundPreference;
             })();
-    
+
             v1.SoundVolumeRequest = (function() {
-    
+
                 var SoundVolumeRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SoundVolumeRequest.prototype.kind = "";
                 SoundVolumeRequest.prototype.volume = null;
-    
+
                 var $oneOfFields;
-    
+
                 // Virtual OneOf for proto3 optional field
                 $Object.defineProperty(SoundVolumeRequest.prototype, "_volume", {
                     get: $util.oneOfGetter($oneOfFields = ["volume"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 SoundVolumeRequest.create = function(properties) {
                     return new SoundVolumeRequest(properties);
                 };
-    
+
                 SoundVolumeRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -5258,11 +5258,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SoundVolumeRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SoundVolumeRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -5322,13 +5322,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SoundVolumeRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SoundVolumeRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5347,7 +5347,7 @@
                     }
                     return null;
                 };
-    
+
                 SoundVolumeRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SoundVolumeRequest)
                         return object;
@@ -5365,7 +5365,7 @@
                         message.volume = object.volume >>> 0;
                     return message;
                 };
-    
+
                 SoundVolumeRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -5382,36 +5382,36 @@
                         object.volume = message.volume;
                     return object;
                 };
-    
+
                 SoundVolumeRequest.prototype.toJSON = function() {
                     return SoundVolumeRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SoundVolumeRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SoundVolumeRequest";
                 };
-    
+
                 return SoundVolumeRequest;
             })();
-    
+
             v1.SoundVolumes = (function() {
-    
+
                 var SoundVolumes = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 SoundVolumes.prototype.completed = 0;
                 SoundVolumes.prototype.question = 0;
-    
+
                 SoundVolumes.create = function(properties) {
                     return new SoundVolumes(properties);
                 };
-    
+
                 SoundVolumes.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -5428,11 +5428,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 SoundVolumes.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 SoundVolumes.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -5494,13 +5494,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 SoundVolumes.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 SoundVolumes.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5516,7 +5516,7 @@
                             return "question: integer expected";
                     return null;
                 };
-    
+
                 SoundVolumes.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.SoundVolumes)
                         return object;
@@ -5535,7 +5535,7 @@
                             message.question = object.question >>> 0;
                     return message;
                 };
-    
+
                 SoundVolumes.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -5554,43 +5554,43 @@
                         object.question = message.question;
                     return object;
                 };
-    
+
                 SoundVolumes.prototype.toJSON = function() {
                     return SoundVolumes.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 SoundVolumes.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.SoundVolumes";
                 };
-    
+
                 return SoundVolumes;
             })();
-    
+
             v1.ThemePreference = (function() {
-    
+
                 var ThemePreference = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThemePreference.prototype.unset = null;
                 ThemePreference.prototype.themeId = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(ThemePreference.prototype, "theme", {
                     get: $util.oneOfGetter($oneOfFields = ["unset", "themeId"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 ThemePreference.create = function(properties) {
                     return new ThemePreference(properties);
                 };
-    
+
                 ThemePreference.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -5607,11 +5607,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThemePreference.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThemePreference.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -5669,13 +5669,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThemePreference.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThemePreference.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5701,7 +5701,7 @@
                     }
                     return null;
                 };
-    
+
                 ThemePreference.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThemePreference)
                         return object;
@@ -5721,7 +5721,7 @@
                         message.themeId = $String(object.themeId);
                     return message;
                 };
-    
+
                 ThemePreference.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -5742,22 +5742,22 @@
                     }
                     return object;
                 };
-    
+
                 ThemePreference.prototype.toJSON = function() {
                     return ThemePreference.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThemePreference.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThemePreference";
                 };
-    
+
                 return ThemePreference;
             })();
-    
+
             v1.ThemeInfo = (function() {
-    
+
                 var ThemeInfo = function (properties) {
                     this.colors = {};
                     if (properties)
@@ -5765,16 +5765,16 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThemeInfo.prototype.id = "";
                 ThemeInfo.prototype.name = "";
                 ThemeInfo.prototype.mode = "";
                 ThemeInfo.prototype.colors = $util.emptyObject;
-    
+
                 ThemeInfo.create = function(properties) {
                     return new ThemeInfo(properties);
                 };
-    
+
                 ThemeInfo.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -5796,11 +5796,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThemeInfo.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThemeInfo.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -5907,13 +5907,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThemeInfo.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThemeInfo.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -5940,7 +5940,7 @@
                     }
                     return null;
                 };
-    
+
                 ThemeInfo.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThemeInfo)
                         return object;
@@ -5972,7 +5972,7 @@
                     }
                     return message;
                 };
-    
+
                 ThemeInfo.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -6005,22 +6005,22 @@
                     }
                     return object;
                 };
-    
+
                 ThemeInfo.prototype.toJSON = function() {
                     return ThemeInfo.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThemeInfo.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThemeInfo";
                 };
-    
+
                 return ThemeInfo;
             })();
-    
+
             v1.ThemesResponse = (function() {
-    
+
                 var ThemesResponse = function (properties) {
                     this.themes = [];
                     if (properties)
@@ -6028,15 +6028,15 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 ThemesResponse.prototype.themes = $util.emptyArray;
                 ThemesResponse.prototype.invalidCount = 0;
                 ThemesResponse.prototype.fallback = "";
-    
+
                 ThemesResponse.create = function(properties) {
                     return new ThemesResponse(properties);
                 };
-    
+
                 ThemesResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -6056,11 +6056,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 ThemesResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 ThemesResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -6130,13 +6130,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 ThemesResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 ThemesResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -6161,7 +6161,7 @@
                             return "fallback: string expected";
                     return null;
                 };
-    
+
                 ThemesResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.ThemesResponse)
                         return object;
@@ -6190,7 +6190,7 @@
                             message.fallback = $String(object.fallback);
                     return message;
                 };
-    
+
                 ThemesResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -6216,29 +6216,29 @@
                         object.fallback = message.fallback;
                     return object;
                 };
-    
+
                 ThemesResponse.prototype.toJSON = function() {
                     return ThemesResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 ThemesResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.ThemesResponse";
                 };
-    
+
                 return ThemesResponse;
             })();
-    
+
             v1.PublicConfig = (function() {
-    
+
                 var PublicConfig = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 PublicConfig.prototype.defaultCwd = "";
                 PublicConfig.prototype.workspaceRoot = "";
                 PublicConfig.prototype.chatDefaults = null;
@@ -6247,11 +6247,11 @@
                 PublicConfig.prototype.threadListHttp = false;
                 PublicConfig.prototype.uploads = null;
                 PublicConfig.prototype.version = "";
-    
+
                 PublicConfig.create = function(properties) {
                     return new PublicConfig(properties);
                 };
-    
+
                 PublicConfig.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -6280,11 +6280,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 PublicConfig.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 PublicConfig.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -6394,13 +6394,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 PublicConfig.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 PublicConfig.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -6438,7 +6438,7 @@
                             return "version: string expected";
                     return null;
                 };
-    
+
                 PublicConfig.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.PublicConfig)
                         return object;
@@ -6486,7 +6486,7 @@
                             message.version = $String(object.version);
                     return message;
                 };
-    
+
                 PublicConfig.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -6532,37 +6532,37 @@
                         object.version = message.version;
                     return object;
                 };
-    
+
                 PublicConfig.prototype.toJSON = function() {
                     return PublicConfig.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 PublicConfig.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.PublicConfig";
                 };
-    
+
                 return PublicConfig;
             })();
-    
+
             v1.UploadLimits = (function() {
-    
+
                 var UploadLimits = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 UploadLimits.prototype.maxBytes = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
                 UploadLimits.prototype.maxFiles = 0;
                 UploadLimits.prototype.maxTotalBytes = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
-    
+
                 UploadLimits.create = function(properties) {
                     return new UploadLimits(properties);
                 };
-    
+
                 UploadLimits.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -6581,11 +6581,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 UploadLimits.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 UploadLimits.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -6656,13 +6656,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 UploadLimits.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 UploadLimits.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -6681,7 +6681,7 @@
                             return "maxTotalBytes: integer|Long expected";
                     return null;
                 };
-    
+
                 UploadLimits.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.UploadLimits)
                         return object;
@@ -6717,7 +6717,7 @@
                                 message.maxTotalBytes = new $util.LongBits(object.maxTotalBytes.low >>> 0, object.maxTotalBytes.high >>> 0).toNumber(true);
                     return message;
                 };
-    
+
                 UploadLimits.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -6757,40 +6757,40 @@
                             object.maxTotalBytes = options.longs === $String ? $util.Long.prototype.toString.call(message.maxTotalBytes) : options.longs === $Number ? new $util.LongBits(message.maxTotalBytes.low >>> 0, message.maxTotalBytes.high >>> 0).toNumber(true) : message.maxTotalBytes;
                     return object;
                 };
-    
+
                 UploadLimits.prototype.toJSON = function() {
                     return UploadLimits.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 UploadLimits.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.UploadLimits";
                 };
-    
+
                 return UploadLimits;
             })();
-    
+
             v1.UploadedFile = (function() {
-    
+
                 var UploadedFile = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 UploadedFile.prototype.image = false;
                 UploadedFile.prototype.mime = "";
                 UploadedFile.prototype.name = "";
                 UploadedFile.prototype.path = "";
                 UploadedFile.prototype.size = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
                 UploadedFile.prototype.storedName = "";
-    
+
                 UploadedFile.create = function(properties) {
                     return new UploadedFile(properties);
                 };
-    
+
                 UploadedFile.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -6815,11 +6815,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 UploadedFile.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 UploadedFile.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -6917,13 +6917,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 UploadedFile.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 UploadedFile.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -6951,7 +6951,7 @@
                             return "storedName: string expected";
                     return null;
                 };
-    
+
                 UploadedFile.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.UploadedFile)
                         return object;
@@ -6989,7 +6989,7 @@
                             message.storedName = $String(object.storedName);
                     return message;
                 };
-    
+
                 UploadedFile.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -7029,22 +7029,22 @@
                         object.storedName = message.storedName;
                     return object;
                 };
-    
+
                 UploadedFile.prototype.toJSON = function() {
                     return UploadedFile.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 UploadedFile.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.UploadedFile";
                 };
-    
+
                 return UploadedFile;
             })();
-    
+
             v1.UploadResponse = (function() {
-    
+
                 var UploadResponse = function (properties) {
                     this.files = [];
                     if (properties)
@@ -7052,13 +7052,13 @@
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 UploadResponse.prototype.files = $util.emptyArray;
-    
+
                 UploadResponse.create = function(properties) {
                     return new UploadResponse(properties);
                 };
-    
+
                 UploadResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -7074,11 +7074,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 UploadResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 UploadResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -7130,13 +7130,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 UploadResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 UploadResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -7155,7 +7155,7 @@
                     }
                     return null;
                 };
-    
+
                 UploadResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.UploadResponse)
                         return object;
@@ -7178,7 +7178,7 @@
                     }
                     return message;
                 };
-    
+
                 UploadResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -7196,43 +7196,43 @@
                     }
                     return object;
                 };
-    
+
                 UploadResponse.prototype.toJSON = function() {
                     return UploadResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 UploadResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.UploadResponse";
                 };
-    
+
                 return UploadResponse;
             })();
-    
+
             v1.RpcId = (function() {
-    
+
                 var RpcId = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 RpcId.prototype.stringValue = null;
                 RpcId.prototype.numberJson = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(RpcId.prototype, "value", {
                     get: $util.oneOfGetter($oneOfFields = ["stringValue", "numberJson"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 RpcId.create = function(properties) {
                     return new RpcId(properties);
                 };
-    
+
                 RpcId.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -7249,11 +7249,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 RpcId.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 RpcId.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -7311,13 +7311,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 RpcId.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 RpcId.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -7340,7 +7340,7 @@
                     }
                     return null;
                 };
-    
+
                 RpcId.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.RpcId)
                         return object;
@@ -7357,7 +7357,7 @@
                         message.numberJson = $String(object.numberJson);
                     return message;
                 };
-    
+
                 RpcId.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -7378,38 +7378,38 @@
                     }
                     return object;
                 };
-    
+
                 RpcId.prototype.toJSON = function() {
                     return RpcId.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 RpcId.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.RpcId";
                 };
-    
+
                 return RpcId;
             })();
-    
+
             v1.RpcRequest = (function() {
-    
+
                 var RpcRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 RpcRequest.prototype.id = null;
                 RpcRequest.prototype.method = "";
                 RpcRequest.prototype.params = null;
                 RpcRequest.prototype.auditMetadata = null;
-    
+
                 RpcRequest.create = function(properties) {
                     return new RpcRequest(properties);
                 };
-    
+
                 RpcRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -7430,11 +7430,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 RpcRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 RpcRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -7505,13 +7505,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 RpcRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 RpcRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -7539,7 +7539,7 @@
                     }
                     return null;
                 };
-    
+
                 RpcRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.RpcRequest)
                         return object;
@@ -7570,7 +7570,7 @@
                     }
                     return message;
                 };
-    
+
                 RpcRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -7595,37 +7595,37 @@
                         object.auditMetadata = $root.codexweb.v1.JsonValue.toObject(message.auditMetadata, options, _depth + 1);
                     return object;
                 };
-    
+
                 RpcRequest.prototype.toJSON = function() {
                     return RpcRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 RpcRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.RpcRequest";
                 };
-    
+
                 return RpcRequest;
             })();
-    
+
             v1.RpcError = (function() {
-    
+
                 var RpcError = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 RpcError.prototype.codeJson = "";
                 RpcError.prototype.message = "";
                 RpcError.prototype.data = null;
-    
+
                 RpcError.create = function(properties) {
                     return new RpcError(properties);
                 };
-    
+
                 RpcError.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -7644,11 +7644,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 RpcError.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 RpcError.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -7716,13 +7716,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 RpcError.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 RpcError.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -7743,7 +7743,7 @@
                     }
                     return null;
                 };
-    
+
                 RpcError.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.RpcError)
                         return object;
@@ -7767,7 +7767,7 @@
                     }
                     return message;
                 };
-    
+
                 RpcError.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -7789,44 +7789,44 @@
                         object.data = $root.codexweb.v1.JsonValue.toObject(message.data, options, _depth + 1);
                     return object;
                 };
-    
+
                 RpcError.prototype.toJSON = function() {
                     return RpcError.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 RpcError.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.RpcError";
                 };
-    
+
                 return RpcError;
             })();
-    
+
             v1.RpcResponse = (function() {
-    
+
                 var RpcResponse = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 RpcResponse.prototype.id = null;
                 RpcResponse.prototype.result = null;
                 RpcResponse.prototype.error = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(RpcResponse.prototype, "outcome", {
                     get: $util.oneOfGetter($oneOfFields = ["result", "error"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 RpcResponse.create = function(properties) {
                     return new RpcResponse(properties);
                 };
-    
+
                 RpcResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -7845,11 +7845,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 RpcResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 RpcResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -7913,13 +7913,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 RpcResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 RpcResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -7953,7 +7953,7 @@
                     }
                     return null;
                 };
-    
+
                 RpcResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.RpcResponse)
                         return object;
@@ -7981,7 +7981,7 @@
                     }
                     return message;
                 };
-    
+
                 RpcResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8006,36 +8006,36 @@
                     }
                     return object;
                 };
-    
+
                 RpcResponse.prototype.toJSON = function() {
                     return RpcResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 RpcResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.RpcResponse";
                 };
-    
+
                 return RpcResponse;
             })();
-    
+
             v1.RpcNotification = (function() {
-    
+
                 var RpcNotification = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 RpcNotification.prototype.method = "";
                 RpcNotification.prototype.params = null;
-    
+
                 RpcNotification.create = function(properties) {
                     return new RpcNotification(properties);
                 };
-    
+
                 RpcNotification.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -8052,11 +8052,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 RpcNotification.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 RpcNotification.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -8115,13 +8115,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 RpcNotification.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 RpcNotification.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -8139,7 +8139,7 @@
                     }
                     return null;
                 };
-    
+
                 RpcNotification.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.RpcNotification)
                         return object;
@@ -8160,7 +8160,7 @@
                     }
                     return message;
                 };
-    
+
                 RpcNotification.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8179,36 +8179,36 @@
                         object.params = $root.codexweb.v1.JsonValue.toObject(message.params, options, _depth + 1);
                     return object;
                 };
-    
+
                 RpcNotification.prototype.toJSON = function() {
                     return RpcNotification.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 RpcNotification.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.RpcNotification";
                 };
-    
+
                 return RpcNotification;
             })();
-    
+
             v1.LocalEvent = (function() {
-    
+
                 var LocalEvent = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 LocalEvent.prototype.method = "";
                 LocalEvent.prototype.params = null;
-    
+
                 LocalEvent.create = function(properties) {
                     return new LocalEvent(properties);
                 };
-    
+
                 LocalEvent.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -8225,11 +8225,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 LocalEvent.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 LocalEvent.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -8288,13 +8288,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 LocalEvent.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 LocalEvent.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -8312,7 +8312,7 @@
                     }
                     return null;
                 };
-    
+
                 LocalEvent.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.LocalEvent)
                         return object;
@@ -8333,7 +8333,7 @@
                     }
                     return message;
                 };
-    
+
                 LocalEvent.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8352,47 +8352,47 @@
                         object.params = $root.codexweb.v1.JsonValue.toObject(message.params, options, _depth + 1);
                     return object;
                 };
-    
+
                 LocalEvent.prototype.toJSON = function() {
                     return LocalEvent.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 LocalEvent.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.LocalEvent";
                 };
-    
+
                 return LocalEvent;
             })();
-    
+
             v1.WebSocketEnvelope = (function() {
-    
+
                 var WebSocketEnvelope = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 WebSocketEnvelope.prototype.version = 0;
                 WebSocketEnvelope.prototype.request = null;
                 WebSocketEnvelope.prototype.response = null;
                 WebSocketEnvelope.prototype.notification = null;
                 WebSocketEnvelope.prototype.localEvent = null;
                 WebSocketEnvelope.prototype.error = null;
-    
+
                 var $oneOfFields;
-    
+
                 $Object.defineProperty(WebSocketEnvelope.prototype, "payload", {
                     get: $util.oneOfGetter($oneOfFields = ["request", "response", "notification", "localEvent", "error"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
-    
+
                 WebSocketEnvelope.create = function(properties) {
                     return new WebSocketEnvelope(properties);
                 };
-    
+
                 WebSocketEnvelope.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -8417,11 +8417,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 WebSocketEnvelope.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 WebSocketEnvelope.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -8509,13 +8509,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 WebSocketEnvelope.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 WebSocketEnvelope.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -8577,7 +8577,7 @@
                     }
                     return null;
                 };
-    
+
                 WebSocketEnvelope.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.WebSocketEnvelope)
                         return object;
@@ -8618,7 +8618,7 @@
                     }
                     return message;
                 };
-    
+
                 WebSocketEnvelope.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8658,35 +8658,35 @@
                     }
                     return object;
                 };
-    
+
                 WebSocketEnvelope.prototype.toJSON = function() {
                     return WebSocketEnvelope.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 WebSocketEnvelope.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.WebSocketEnvelope";
                 };
-    
+
                 return WebSocketEnvelope;
             })();
-    
+
             v1.AuthSessionRequest = (function() {
-    
+
                 var AuthSessionRequest = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 AuthSessionRequest.prototype.code = "";
-    
+
                 AuthSessionRequest.create = function(properties) {
                     return new AuthSessionRequest(properties);
                 };
-    
+
                 AuthSessionRequest.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -8701,11 +8701,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 AuthSessionRequest.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 AuthSessionRequest.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -8758,13 +8758,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 AuthSessionRequest.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 AuthSessionRequest.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -8777,7 +8777,7 @@
                             return "code: string expected";
                     return null;
                 };
-    
+
                 AuthSessionRequest.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.AuthSessionRequest)
                         return object;
@@ -8793,7 +8793,7 @@
                             message.code = $String(object.code);
                     return message;
                 };
-    
+
                 AuthSessionRequest.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8808,35 +8808,35 @@
                         object.code = message.code;
                     return object;
                 };
-    
+
                 AuthSessionRequest.prototype.toJSON = function() {
                     return AuthSessionRequest.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 AuthSessionRequest.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.AuthSessionRequest";
                 };
-    
+
                 return AuthSessionRequest;
             })();
-    
+
             v1.AuthSessionResponse = (function() {
-    
+
                 var AuthSessionResponse = function (properties) {
                     if (properties)
                         for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                             if (properties[keys[i]] != null && keys[i] !== "__proto__")
                                 this[keys[i]] = properties[keys[i]];
                 };
-    
+
                 AuthSessionResponse.prototype.ok = false;
-    
+
                 AuthSessionResponse.create = function(properties) {
                     return new AuthSessionResponse(properties);
                 };
-    
+
                 AuthSessionResponse.encode = function (message, writer, _depth) {
                     if (!writer)
                         writer = $Writer.create();
@@ -8851,11 +8851,11 @@
                             writer.raw(message.$unknowns[i]);
                     return writer;
                 };
-    
+
                 AuthSessionResponse.encodeDelimited = function(message, writer) {
                     return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
                 };
-    
+
                 AuthSessionResponse.decode = function (reader, length, _end, _depth, _target) {
                     if (!(reader instanceof $Reader))
                         reader = $Reader.create(reader);
@@ -8908,13 +8908,13 @@
                         throw $Error("missing end group");
                     return message;
                 };
-    
+
                 AuthSessionResponse.decodeDelimited = function(reader) {
                     if (!(reader instanceof $Reader))
                         reader = new $Reader(reader);
                     return this.decode(reader, reader.size());
                 };
-    
+
                 AuthSessionResponse.verify = function (message, _depth) {
                     if (typeof message !== "object" || message === null)
                         return "object expected";
@@ -8927,7 +8927,7 @@
                             return "ok: boolean expected";
                     return null;
                 };
-    
+
                 AuthSessionResponse.fromObject = function (object, _depth) {
                     if (object instanceof $root.codexweb.v1.AuthSessionResponse)
                         return object;
@@ -8943,7 +8943,7 @@
                             message.ok = $Boolean(object.ok);
                     return message;
                 };
-    
+
                 AuthSessionResponse.toObject = function (message, options, _depth) {
                     if (!options)
                         options = {};
@@ -8958,23 +8958,1641 @@
                         object.ok = message.ok;
                     return object;
                 };
-    
+
                 AuthSessionResponse.prototype.toJSON = function() {
                     return AuthSessionResponse.toObject(this, $protobuf.util.toJSONOptions);
                 };
-    
+
                 AuthSessionResponse.getTypeUrl = function(prefix) {
                     if (prefix === $undefined)
                         prefix = "type.googleapis.com";
                     return prefix + "/codexweb.v1.AuthSessionResponse";
                 };
-    
+
                 return AuthSessionResponse;
             })();
-    
+
+            v1.TagInfo = (function() {
+
+                var TagInfo = function (properties) {
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                TagInfo.prototype.id = "";
+                TagInfo.prototype.name = "";
+                TagInfo.prototype.color = "";
+
+                TagInfo.create = function(properties) {
+                    return new TagInfo(properties);
+                };
+
+                TagInfo.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id") && message.id !== "")
+                        writer.uint32(10).string(message.id);
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name") && message.name !== "")
+                        writer.uint32(18).string(message.name);
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color") && message.color !== "")
+                        writer.uint32(26).string(message.color);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                TagInfo.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                TagInfo.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.TagInfo();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.id = value;
+                                else
+                                    delete message.id;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.name = value;
+                                else
+                                    delete message.name;
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.color = value;
+                                else
+                                    delete message.color;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                TagInfo.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                TagInfo.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        if (!$util.isString(message.id))
+                            return "id: string expected";
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        if (!$util.isString(message.name))
+                            return "name: string expected";
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        if (!$util.isString(message.color))
+                            return "color: string expected";
+                    return null;
+                };
+
+                TagInfo.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.TagInfo)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.TagInfo: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.TagInfo();
+                    if (object.id != null)
+                        if (typeof object.id !== "string" || object.id.length)
+                            message.id = $String(object.id);
+                    if (object.name != null)
+                        if (typeof object.name !== "string" || object.name.length)
+                            message.name = $String(object.name);
+                    if (object.color != null)
+                        if (typeof object.color !== "string" || object.color.length)
+                            message.color = $String(object.color);
+                    return message;
+                };
+
+                TagInfo.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.defaults) {
+                        object.id = "";
+                        object.name = "";
+                        object.color = "";
+                    }
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        object.id = message.id;
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        object.name = message.name;
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        object.color = message.color;
+                    return object;
+                };
+
+                TagInfo.prototype.toJSON = function() {
+                    return TagInfo.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                TagInfo.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.TagInfo";
+                };
+
+                return TagInfo;
+            })();
+
+            v1.ThreadTagAssignment = (function() {
+
+                var ThreadTagAssignment = function (properties) {
+                    this.tagIds = [];
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                ThreadTagAssignment.prototype.threadId = "";
+                ThreadTagAssignment.prototype.tagIds = $util.emptyArray;
+
+                ThreadTagAssignment.create = function(properties) {
+                    return new ThreadTagAssignment(properties);
+                };
+
+                ThreadTagAssignment.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId") && message.threadId !== "")
+                        writer.uint32(10).string(message.threadId);
+                    if (message.tagIds != null && message.tagIds.length)
+                        for (var i = 0; i < message.tagIds.length; ++i)
+                            writer.uint32(18).string(message.tagIds[i]);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                ThreadTagAssignment.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                ThreadTagAssignment.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.ThreadTagAssignment();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.threadId = value;
+                                else
+                                    delete message.threadId;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if (!(message.tagIds && message.tagIds.length))
+                                    message.tagIds = [];
+                                message.tagIds.push(reader.stringVerify());
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                ThreadTagAssignment.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                ThreadTagAssignment.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId"))
+                        if (!$util.isString(message.threadId))
+                            return "threadId: string expected";
+                    if (message.tagIds != null && $Object.hasOwnProperty.call(message, "tagIds")) {
+                        if (!$Array.isArray(message.tagIds))
+                            return "tagIds: array expected";
+                        for (var i = 0; i < message.tagIds.length; ++i)
+                            if (!$util.isString(message.tagIds[i]))
+                                return "tagIds: string[] expected";
+                    }
+                    return null;
+                };
+
+                ThreadTagAssignment.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.ThreadTagAssignment)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.ThreadTagAssignment: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.ThreadTagAssignment();
+                    if (object.threadId != null)
+                        if (typeof object.threadId !== "string" || object.threadId.length)
+                            message.threadId = $String(object.threadId);
+                    if (object.tagIds) {
+                        if (!$Array.isArray(object.tagIds))
+                            throw $TypeError(".codexweb.v1.ThreadTagAssignment.tagIds: array expected");
+                        message.tagIds = $Array(object.tagIds.length);
+                        for (var i = 0; i < object.tagIds.length; ++i)
+                            message.tagIds[i] = $String(object.tagIds[i]);
+                    }
+                    return message;
+                };
+
+                ThreadTagAssignment.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.arrays || options.defaults)
+                        object.tagIds = [];
+                    if (options.defaults)
+                        object.threadId = "";
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId"))
+                        object.threadId = message.threadId;
+                    if (message.tagIds && message.tagIds.length) {
+                        object.tagIds = $Array(message.tagIds.length);
+                        for (var j = 0; j < message.tagIds.length; ++j)
+                            object.tagIds[j] = message.tagIds[j];
+                    }
+                    return object;
+                };
+
+                ThreadTagAssignment.prototype.toJSON = function() {
+                    return ThreadTagAssignment.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                ThreadTagAssignment.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.ThreadTagAssignment";
+                };
+
+                return ThreadTagAssignment;
+            })();
+
+            v1.TagsResponse = (function() {
+
+                var TagsResponse = function (properties) {
+                    this.tags = [];
+                    this.assignments = [];
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                TagsResponse.prototype.storeId = "";
+                TagsResponse.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+                TagsResponse.prototype.tags = $util.emptyArray;
+                TagsResponse.prototype.assignments = $util.emptyArray;
+                TagsResponse.prototype.affectedConversations = 0;
+
+                TagsResponse.create = function(properties) {
+                    return new TagsResponse(properties);
+                };
+
+                TagsResponse.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId") && message.storeId !== "")
+                        writer.uint32(10).string(message.storeId);
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                        writer.uint32(16).int64(message.revision);
+                    if (message.tags != null && message.tags.length)
+                        for (var i = 0; i < message.tags.length; ++i)
+                            $root.codexweb.v1.TagInfo.encode(message.tags[i], writer.uint32(26).fork(), _depth + 1).ldelim();
+                    if (message.assignments != null && message.assignments.length)
+                        for (var i = 0; i < message.assignments.length; ++i)
+                            $root.codexweb.v1.ThreadTagAssignment.encode(message.assignments[i], writer.uint32(34).fork(), _depth + 1).ldelim();
+                    if (message.affectedConversations != null && $Object.hasOwnProperty.call(message, "affectedConversations") && message.affectedConversations !== 0)
+                        writer.uint32(40).uint32(message.affectedConversations);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                TagsResponse.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                TagsResponse.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.TagsResponse();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.storeId = value;
+                                else
+                                    delete message.storeId;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                    message.revision = value;
+                                else
+                                    delete message.revision;
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                if (!(message.tags && message.tags.length))
+                                    message.tags = [];
+                                message.tags.push($root.codexweb.v1.TagInfo.decode(reader, reader.size(), $undefined, _depth + 1));
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 2)
+                                    break;
+                                if (!(message.assignments && message.assignments.length))
+                                    message.assignments = [];
+                                message.assignments.push($root.codexweb.v1.ThreadTagAssignment.decode(reader, reader.size(), $undefined, _depth + 1));
+                                continue;
+                            }
+                        case 5: {
+                                if (wireType !== 0)
+                                    break;
+                                if (value = reader.uint32())
+                                    message.affectedConversations = value;
+                                else
+                                    delete message.affectedConversations;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                TagsResponse.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                TagsResponse.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        if (!$util.isString(message.storeId))
+                            return "storeId: string expected";
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                            return "revision: integer|Long expected";
+                    if (message.tags != null && $Object.hasOwnProperty.call(message, "tags")) {
+                        if (!$Array.isArray(message.tags))
+                            return "tags: array expected";
+                        for (var i = 0; i < message.tags.length; ++i) {
+                            var error = $root.codexweb.v1.TagInfo.verify(message.tags[i], _depth + 1);
+                            if (error)
+                                return "tags." + error;
+                        }
+                    }
+                    if (message.assignments != null && $Object.hasOwnProperty.call(message, "assignments")) {
+                        if (!$Array.isArray(message.assignments))
+                            return "assignments: array expected";
+                        for (var i = 0; i < message.assignments.length; ++i) {
+                            var error = $root.codexweb.v1.ThreadTagAssignment.verify(message.assignments[i], _depth + 1);
+                            if (error)
+                                return "assignments." + error;
+                        }
+                    }
+                    if (message.affectedConversations != null && $Object.hasOwnProperty.call(message, "affectedConversations"))
+                        if (!$util.isInteger(message.affectedConversations))
+                            return "affectedConversations: integer expected";
+                    return null;
+                };
+
+                TagsResponse.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.TagsResponse)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.TagsResponse: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.TagsResponse();
+                    if (object.storeId != null)
+                        if (typeof object.storeId !== "string" || object.storeId.length)
+                            message.storeId = $String(object.storeId);
+                    if (object.revision != null)
+                        if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                            if ($util.Long)
+                                message.revision = $util.Long.fromValue(object.revision, false);
+                            else if (typeof object.revision === "string")
+                                message.revision = $parseInt(object.revision, 10);
+                            else if (typeof object.revision === "number")
+                                message.revision = object.revision;
+                            else if (typeof object.revision === "object")
+                                message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
+                    if (object.tags) {
+                        if (!$Array.isArray(object.tags))
+                            throw $TypeError(".codexweb.v1.TagsResponse.tags: array expected");
+                        message.tags = $Array(object.tags.length);
+                        for (var i = 0; i < object.tags.length; ++i) {
+                            if (!$util.isObject(object.tags[i]))
+                                throw $TypeError(".codexweb.v1.TagsResponse.tags: object expected");
+                            message.tags[i] = $root.codexweb.v1.TagInfo.fromObject(object.tags[i], _depth + 1);
+                        }
+                    }
+                    if (object.assignments) {
+                        if (!$Array.isArray(object.assignments))
+                            throw $TypeError(".codexweb.v1.TagsResponse.assignments: array expected");
+                        message.assignments = $Array(object.assignments.length);
+                        for (var i = 0; i < object.assignments.length; ++i) {
+                            if (!$util.isObject(object.assignments[i]))
+                                throw $TypeError(".codexweb.v1.TagsResponse.assignments: object expected");
+                            message.assignments[i] = $root.codexweb.v1.ThreadTagAssignment.fromObject(object.assignments[i], _depth + 1);
+                        }
+                    }
+                    if (object.affectedConversations != null)
+                        if ($Number(object.affectedConversations) !== 0)
+                            message.affectedConversations = object.affectedConversations >>> 0;
+                    return message;
+                };
+
+                TagsResponse.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.arrays || options.defaults) {
+                        object.tags = [];
+                        object.assignments = [];
+                    }
+                    if (options.defaults) {
+                        object.storeId = "";
+                        if ($util.Long) {
+                            var long = new $util.Long(0, 0, false);
+                            object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                        } else
+                            object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                        object.affectedConversations = 0;
+                    }
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        object.storeId = message.storeId;
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                            object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                        else if (typeof message.revision === "number")
+                            object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                        else
+                            object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
+                    if (message.tags && message.tags.length) {
+                        object.tags = $Array(message.tags.length);
+                        for (var j = 0; j < message.tags.length; ++j)
+                            object.tags[j] = $root.codexweb.v1.TagInfo.toObject(message.tags[j], options, _depth + 1);
+                    }
+                    if (message.assignments && message.assignments.length) {
+                        object.assignments = $Array(message.assignments.length);
+                        for (var j = 0; j < message.assignments.length; ++j)
+                            object.assignments[j] = $root.codexweb.v1.ThreadTagAssignment.toObject(message.assignments[j], options, _depth + 1);
+                    }
+                    if (message.affectedConversations != null && $Object.hasOwnProperty.call(message, "affectedConversations"))
+                        object.affectedConversations = message.affectedConversations;
+                    return object;
+                };
+
+                TagsResponse.prototype.toJSON = function() {
+                    return TagsResponse.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                TagsResponse.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.TagsResponse";
+                };
+
+                return TagsResponse;
+            })();
+
+            v1.TagCreateRequest = (function() {
+
+                var TagCreateRequest = function (properties) {
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                TagCreateRequest.prototype.name = "";
+                TagCreateRequest.prototype.color = "";
+                TagCreateRequest.prototype.storeId = "";
+                TagCreateRequest.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                TagCreateRequest.create = function(properties) {
+                    return new TagCreateRequest(properties);
+                };
+
+                TagCreateRequest.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name") && message.name !== "")
+                        writer.uint32(10).string(message.name);
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color") && message.color !== "")
+                        writer.uint32(18).string(message.color);
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId") && message.storeId !== "")
+                        writer.uint32(26).string(message.storeId);
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                        writer.uint32(32).int64(message.revision);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                TagCreateRequest.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                TagCreateRequest.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.TagCreateRequest();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.name = value;
+                                else
+                                    delete message.name;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.color = value;
+                                else
+                                    delete message.color;
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.storeId = value;
+                                else
+                                    delete message.storeId;
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 0)
+                                    break;
+                                if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                    message.revision = value;
+                                else
+                                    delete message.revision;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                TagCreateRequest.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                TagCreateRequest.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        if (!$util.isString(message.name))
+                            return "name: string expected";
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        if (!$util.isString(message.color))
+                            return "color: string expected";
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        if (!$util.isString(message.storeId))
+                            return "storeId: string expected";
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                            return "revision: integer|Long expected";
+                    return null;
+                };
+
+                TagCreateRequest.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.TagCreateRequest)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.TagCreateRequest: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.TagCreateRequest();
+                    if (object.name != null)
+                        if (typeof object.name !== "string" || object.name.length)
+                            message.name = $String(object.name);
+                    if (object.color != null)
+                        if (typeof object.color !== "string" || object.color.length)
+                            message.color = $String(object.color);
+                    if (object.storeId != null)
+                        if (typeof object.storeId !== "string" || object.storeId.length)
+                            message.storeId = $String(object.storeId);
+                    if (object.revision != null)
+                        if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                            if ($util.Long)
+                                message.revision = $util.Long.fromValue(object.revision, false);
+                            else if (typeof object.revision === "string")
+                                message.revision = $parseInt(object.revision, 10);
+                            else if (typeof object.revision === "number")
+                                message.revision = object.revision;
+                            else if (typeof object.revision === "object")
+                                message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
+                    return message;
+                };
+
+                TagCreateRequest.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.defaults) {
+                        object.name = "";
+                        object.color = "";
+                        object.storeId = "";
+                        if ($util.Long) {
+                            var long = new $util.Long(0, 0, false);
+                            object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                        } else
+                            object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    }
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        object.name = message.name;
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        object.color = message.color;
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        object.storeId = message.storeId;
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                            object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                        else if (typeof message.revision === "number")
+                            object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                        else
+                            object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
+                    return object;
+                };
+
+                TagCreateRequest.prototype.toJSON = function() {
+                    return TagCreateRequest.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                TagCreateRequest.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.TagCreateRequest";
+                };
+
+                return TagCreateRequest;
+            })();
+
+            v1.TagUpdateRequest = (function() {
+
+                var TagUpdateRequest = function (properties) {
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                TagUpdateRequest.prototype.id = "";
+                TagUpdateRequest.prototype.name = "";
+                TagUpdateRequest.prototype.color = "";
+                TagUpdateRequest.prototype.storeId = "";
+                TagUpdateRequest.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                TagUpdateRequest.create = function(properties) {
+                    return new TagUpdateRequest(properties);
+                };
+
+                TagUpdateRequest.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id") && message.id !== "")
+                        writer.uint32(10).string(message.id);
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name") && message.name !== "")
+                        writer.uint32(18).string(message.name);
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color") && message.color !== "")
+                        writer.uint32(26).string(message.color);
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId") && message.storeId !== "")
+                        writer.uint32(34).string(message.storeId);
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                        writer.uint32(40).int64(message.revision);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                TagUpdateRequest.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                TagUpdateRequest.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.TagUpdateRequest();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.id = value;
+                                else
+                                    delete message.id;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.name = value;
+                                else
+                                    delete message.name;
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.color = value;
+                                else
+                                    delete message.color;
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.storeId = value;
+                                else
+                                    delete message.storeId;
+                                continue;
+                            }
+                        case 5: {
+                                if (wireType !== 0)
+                                    break;
+                                if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                    message.revision = value;
+                                else
+                                    delete message.revision;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                TagUpdateRequest.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                TagUpdateRequest.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        if (!$util.isString(message.id))
+                            return "id: string expected";
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        if (!$util.isString(message.name))
+                            return "name: string expected";
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        if (!$util.isString(message.color))
+                            return "color: string expected";
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        if (!$util.isString(message.storeId))
+                            return "storeId: string expected";
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                            return "revision: integer|Long expected";
+                    return null;
+                };
+
+                TagUpdateRequest.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.TagUpdateRequest)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.TagUpdateRequest: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.TagUpdateRequest();
+                    if (object.id != null)
+                        if (typeof object.id !== "string" || object.id.length)
+                            message.id = $String(object.id);
+                    if (object.name != null)
+                        if (typeof object.name !== "string" || object.name.length)
+                            message.name = $String(object.name);
+                    if (object.color != null)
+                        if (typeof object.color !== "string" || object.color.length)
+                            message.color = $String(object.color);
+                    if (object.storeId != null)
+                        if (typeof object.storeId !== "string" || object.storeId.length)
+                            message.storeId = $String(object.storeId);
+                    if (object.revision != null)
+                        if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                            if ($util.Long)
+                                message.revision = $util.Long.fromValue(object.revision, false);
+                            else if (typeof object.revision === "string")
+                                message.revision = $parseInt(object.revision, 10);
+                            else if (typeof object.revision === "number")
+                                message.revision = object.revision;
+                            else if (typeof object.revision === "object")
+                                message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
+                    return message;
+                };
+
+                TagUpdateRequest.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.defaults) {
+                        object.id = "";
+                        object.name = "";
+                        object.color = "";
+                        object.storeId = "";
+                        if ($util.Long) {
+                            var long = new $util.Long(0, 0, false);
+                            object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                        } else
+                            object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    }
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        object.id = message.id;
+                    if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                        object.name = message.name;
+                    if (message.color != null && $Object.hasOwnProperty.call(message, "color"))
+                        object.color = message.color;
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        object.storeId = message.storeId;
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                            object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                        else if (typeof message.revision === "number")
+                            object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                        else
+                            object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
+                    return object;
+                };
+
+                TagUpdateRequest.prototype.toJSON = function() {
+                    return TagUpdateRequest.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                TagUpdateRequest.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.TagUpdateRequest";
+                };
+
+                return TagUpdateRequest;
+            })();
+
+            v1.TagDeleteRequest = (function() {
+
+                var TagDeleteRequest = function (properties) {
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                TagDeleteRequest.prototype.id = "";
+                TagDeleteRequest.prototype.storeId = "";
+                TagDeleteRequest.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+                TagDeleteRequest.prototype.expectedAssignments = 0;
+
+                TagDeleteRequest.create = function(properties) {
+                    return new TagDeleteRequest(properties);
+                };
+
+                TagDeleteRequest.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id") && message.id !== "")
+                        writer.uint32(10).string(message.id);
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId") && message.storeId !== "")
+                        writer.uint32(18).string(message.storeId);
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                        writer.uint32(24).int64(message.revision);
+                    if (message.expectedAssignments != null && $Object.hasOwnProperty.call(message, "expectedAssignments") && message.expectedAssignments !== 0)
+                        writer.uint32(32).uint32(message.expectedAssignments);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                TagDeleteRequest.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                TagDeleteRequest.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.TagDeleteRequest();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.id = value;
+                                else
+                                    delete message.id;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.storeId = value;
+                                else
+                                    delete message.storeId;
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 0)
+                                    break;
+                                if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                    message.revision = value;
+                                else
+                                    delete message.revision;
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 0)
+                                    break;
+                                if (value = reader.uint32())
+                                    message.expectedAssignments = value;
+                                else
+                                    delete message.expectedAssignments;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                TagDeleteRequest.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                TagDeleteRequest.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        if (!$util.isString(message.id))
+                            return "id: string expected";
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        if (!$util.isString(message.storeId))
+                            return "storeId: string expected";
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                            return "revision: integer|Long expected";
+                    if (message.expectedAssignments != null && $Object.hasOwnProperty.call(message, "expectedAssignments"))
+                        if (!$util.isInteger(message.expectedAssignments))
+                            return "expectedAssignments: integer expected";
+                    return null;
+                };
+
+                TagDeleteRequest.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.TagDeleteRequest)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.TagDeleteRequest: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.TagDeleteRequest();
+                    if (object.id != null)
+                        if (typeof object.id !== "string" || object.id.length)
+                            message.id = $String(object.id);
+                    if (object.storeId != null)
+                        if (typeof object.storeId !== "string" || object.storeId.length)
+                            message.storeId = $String(object.storeId);
+                    if (object.revision != null)
+                        if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                            if ($util.Long)
+                                message.revision = $util.Long.fromValue(object.revision, false);
+                            else if (typeof object.revision === "string")
+                                message.revision = $parseInt(object.revision, 10);
+                            else if (typeof object.revision === "number")
+                                message.revision = object.revision;
+                            else if (typeof object.revision === "object")
+                                message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
+                    if (object.expectedAssignments != null)
+                        if ($Number(object.expectedAssignments) !== 0)
+                            message.expectedAssignments = object.expectedAssignments >>> 0;
+                    return message;
+                };
+
+                TagDeleteRequest.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.defaults) {
+                        object.id = "";
+                        object.storeId = "";
+                        if ($util.Long) {
+                            var long = new $util.Long(0, 0, false);
+                            object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                        } else
+                            object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                        object.expectedAssignments = 0;
+                    }
+                    if (message.id != null && $Object.hasOwnProperty.call(message, "id"))
+                        object.id = message.id;
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        object.storeId = message.storeId;
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                            object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                        else if (typeof message.revision === "number")
+                            object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                        else
+                            object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
+                    if (message.expectedAssignments != null && $Object.hasOwnProperty.call(message, "expectedAssignments"))
+                        object.expectedAssignments = message.expectedAssignments;
+                    return object;
+                };
+
+                TagDeleteRequest.prototype.toJSON = function() {
+                    return TagDeleteRequest.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                TagDeleteRequest.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.TagDeleteRequest";
+                };
+
+                return TagDeleteRequest;
+            })();
+
+            v1.ThreadTagsRequest = (function() {
+
+                var ThreadTagsRequest = function (properties) {
+                    this.tagIds = [];
+                    if (properties)
+                        for (var keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                ThreadTagsRequest.prototype.threadId = "";
+                ThreadTagsRequest.prototype.tagIds = $util.emptyArray;
+                ThreadTagsRequest.prototype.storeId = "";
+                ThreadTagsRequest.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+                ThreadTagsRequest.create = function(properties) {
+                    return new ThreadTagsRequest(properties);
+                };
+
+                ThreadTagsRequest.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId") && message.threadId !== "")
+                        writer.uint32(10).string(message.threadId);
+                    if (message.tagIds != null && message.tagIds.length)
+                        for (var i = 0; i < message.tagIds.length; ++i)
+                            writer.uint32(18).string(message.tagIds[i]);
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId") && message.storeId !== "")
+                        writer.uint32(26).string(message.storeId);
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                        writer.uint32(32).int64(message.revision);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (var i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                ThreadTagsRequest.encodeDelimited = function(message, writer) {
+                    return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+                };
+
+                ThreadTagsRequest.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.codexweb.v1.ThreadTagsRequest();
+                    while (reader.pos < end) {
+                        var start = reader.pos;
+                        var tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        var wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.threadId = value;
+                                else
+                                    delete message.threadId;
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                if (!(message.tagIds && message.tagIds.length))
+                                    message.tagIds = [];
+                                message.tagIds.push(reader.stringVerify());
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                if ((value = reader.stringVerify()).length)
+                                    message.storeId = value;
+                                else
+                                    delete message.storeId;
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 0)
+                                    break;
+                                if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                    message.revision = value;
+                                else
+                                    delete message.revision;
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                ThreadTagsRequest.decodeDelimited = function(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.size());
+                };
+
+                ThreadTagsRequest.verify = function (message, _depth) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        return "max depth exceeded";
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId"))
+                        if (!$util.isString(message.threadId))
+                            return "threadId: string expected";
+                    if (message.tagIds != null && $Object.hasOwnProperty.call(message, "tagIds")) {
+                        if (!$Array.isArray(message.tagIds))
+                            return "tagIds: array expected";
+                        for (var i = 0; i < message.tagIds.length; ++i)
+                            if (!$util.isString(message.tagIds[i]))
+                                return "tagIds: string[] expected";
+                    }
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        if (!$util.isString(message.storeId))
+                            return "storeId: string expected";
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                            return "revision: integer|Long expected";
+                    return null;
+                };
+
+                ThreadTagsRequest.fromObject = function (object, _depth) {
+                    if (object instanceof $root.codexweb.v1.ThreadTagsRequest)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw $TypeError(".codexweb.v1.ThreadTagsRequest: object expected");
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var message = new $root.codexweb.v1.ThreadTagsRequest();
+                    if (object.threadId != null)
+                        if (typeof object.threadId !== "string" || object.threadId.length)
+                            message.threadId = $String(object.threadId);
+                    if (object.tagIds) {
+                        if (!$Array.isArray(object.tagIds))
+                            throw $TypeError(".codexweb.v1.ThreadTagsRequest.tagIds: array expected");
+                        message.tagIds = $Array(object.tagIds.length);
+                        for (var i = 0; i < object.tagIds.length; ++i)
+                            message.tagIds[i] = $String(object.tagIds[i]);
+                    }
+                    if (object.storeId != null)
+                        if (typeof object.storeId !== "string" || object.storeId.length)
+                            message.storeId = $String(object.storeId);
+                    if (object.revision != null)
+                        if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                            if ($util.Long)
+                                message.revision = $util.Long.fromValue(object.revision, false);
+                            else if (typeof object.revision === "string")
+                                message.revision = $parseInt(object.revision, 10);
+                            else if (typeof object.revision === "number")
+                                message.revision = object.revision;
+                            else if (typeof object.revision === "object")
+                                message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
+                    return message;
+                };
+
+                ThreadTagsRequest.toObject = function (message, options, _depth) {
+                    if (!options)
+                        options = {};
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    var object = {};
+                    if (options.arrays || options.defaults)
+                        object.tagIds = [];
+                    if (options.defaults) {
+                        object.threadId = "";
+                        object.storeId = "";
+                        if ($util.Long) {
+                            var long = new $util.Long(0, 0, false);
+                            object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                        } else
+                            object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    }
+                    if (message.threadId != null && $Object.hasOwnProperty.call(message, "threadId"))
+                        object.threadId = message.threadId;
+                    if (message.tagIds && message.tagIds.length) {
+                        object.tagIds = $Array(message.tagIds.length);
+                        for (var j = 0; j < message.tagIds.length; ++j)
+                            object.tagIds[j] = message.tagIds[j];
+                    }
+                    if (message.storeId != null && $Object.hasOwnProperty.call(message, "storeId"))
+                        object.storeId = message.storeId;
+                    if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                        if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                            object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                        else if (typeof message.revision === "number")
+                            object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                        else
+                            object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
+                    return object;
+                };
+
+                ThreadTagsRequest.prototype.toJSON = function() {
+                    return ThreadTagsRequest.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                ThreadTagsRequest.getTypeUrl = function(prefix) {
+                    if (prefix === $undefined)
+                        prefix = "type.googleapis.com";
+                    return prefix + "/codexweb.v1.ThreadTagsRequest";
+                };
+
+                return ThreadTagsRequest;
+            })();
+
             return v1;
         })();
-    
+
         return codexweb;
     })();
 

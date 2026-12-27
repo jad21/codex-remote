@@ -4,6 +4,8 @@ const threadTitleWidget = (() => {
   const host = title.parentElement;
   let selectedThreadId = null;
   let selectedTitle = threadTitleDomain.threadTitlePresentation(null).full;
+  let selectedPath = '';
+  let selectedBranch = '';
   let rpc = null;
   let getContext = () => ({ threadId: selectedThreadId, selectedThreadId, isReadOnly: true, isReady: false });
   let editing = false;
@@ -65,7 +67,22 @@ const threadTitleWidget = (() => {
   keepDraftButton.textContent = 'Conservar mi edición';
   keepDraftButton.hidden = true;
   editor.append(input, saveButton, cancelButton, status, acceptExternalButton, keepDraftButton);
+  const projectPath = document.createElement('small');
+  projectPath.className = 'thread-project-path';
+  projectPath.hidden = true;
   host.append(renameButton, editor);
+  document.getElementById('composer')?.append(projectPath);
+
+  // Conserva la ruta real del hilo seleccionado sin inferir la de otros proyectos.
+  function updateProjectPath(path, branch) {
+    selectedPath = typeof path === 'string' ? path.trim() : '';
+    selectedBranch = typeof branch === 'string' ? branch.trim() : '';
+    projectPath.hidden = !selectedThreadId || !selectedPath;
+    projectPath.textContent = projectPath.hidden ? '' : [workspaceGrouping.workspaceLabel(selectedPath), selectedBranch ? `rama inicial: ${selectedBranch}` : ''].filter(Boolean).join(' · ');
+    projectPath.title = projectPath.hidden ? '' : selectedPath;
+    if (!projectPath.hidden) projectPath.setAttribute('aria-label', `Proyecto: ${selectedPath}${selectedBranch ? ` · Rama al crear la sesión: ${selectedBranch}` : ''}`);
+    else projectPath.removeAttribute('aria-label');
+  }
 
   const presentation = () => threadTitleDomain.threadTitlePresentation(selectedThreadId ? selectedTitle : null);
   function syncDocumentTitle() {
@@ -298,7 +315,13 @@ const threadTitleWidget = (() => {
       onReadError = typeof options.onReadError === 'function' ? options.onReadError : onReadError;
       syncDocumentTitle();
     },
-    contextChanged() { syncDocumentTitle(); },
+    contextChanged(thread = null) {
+      if (thread && thread.id !== selectedThreadId) return;
+      const context = getContext();
+      updateProjectPath(thread ? (thread.cwd ?? selectedPath) : context.threadId === selectedThreadId ? context.cwd : '',
+        thread ? (thread.gitInfo?.branch ?? selectedBranch) : context.threadId === selectedThreadId ? context.branch : '');
+      syncDocumentTitle();
+    },
     select(threadId, name = null) {
       cancelActivation();
       selectionGeneration += 1;
@@ -311,6 +334,8 @@ const threadTitleWidget = (() => {
       conflict = false;
       selectedThreadId = typeof threadId === 'string' && threadId ? threadId : null;
       selectedTitle = threadTitleDomain.threadTitlePresentation(name).full;
+      const context = getContext();
+      updateProjectPath(context.threadId === selectedThreadId ? context.cwd : '', context.threadId === selectedThreadId ? context.branch : '');
       title.hidden = false;
       editor.hidden = true;
       renameButton.hidden = true;

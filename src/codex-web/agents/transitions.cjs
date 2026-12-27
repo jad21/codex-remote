@@ -36,7 +36,7 @@ function createAgentTransitions(storage = null) {
         if (seeded && before && before.active && !state.active && !completedThreads.has(thread.id)) {
           completedThreads.add(thread.id);
           markUnread(thread.id, visible);
-          if (!parentThreadId) {
+          if (!parentThreadId && !visible) {
             notices.push({ threadId: thread.id, kind: 'completed', title: thread.title || 'Conversación' });
           }
         }
@@ -61,7 +61,8 @@ function createAgentTransitions(storage = null) {
       if (completedThreads.has(threadId)) return [];
       completedThreads.add(threadId);
       markUnread(threadId, visible);
-      if (confirmedParentId) return [];
+      // La sesión visible ya muestra el resultado; el sonido se gestiona por separado.
+      if (confirmedParentId || visible) return [];
       return [{ threadId, kind: 'completed', title: title || 'Conversación' }];
     },
     turnStarted(threadId) { if (threadId) completedThreads.delete(threadId); },

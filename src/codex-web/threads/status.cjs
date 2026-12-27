@@ -1,5 +1,5 @@
 // Centraliza el estado informado por app-server y la vista de organización elegida.
-function threadStatusInfo(status, { pending = false, active = false } = {}) {
+function threadStatusInfo(status, { pending = false, active = false, unread = false, lastTurnStatus = null } = {}) {
   if (status?.type === 'systemError') return { key: 'error', label: 'Error' };
   if (status?.type === 'active' && status.activeFlags?.includes('waitingOnApproval')) {
     return { key: 'approval', label: 'Esperando aprobación' };
@@ -8,9 +8,57 @@ function threadStatusInfo(status, { pending = false, active = false } = {}) {
     return { key: 'waiting', label: 'Esperando respuesta' };
   }
   if (active || status?.type === 'active') return { key: 'active', label: 'Activo' };
-  if (status?.type === 'idle') return { key: 'idle', label: 'Inactivo' };
+  const completedUnloaded = status?.type === 'notLoaded' && lastTurnStatus === 'completed';
+  if ((status?.type === 'idle' || completedUnloaded) && unread) return { key: 'ready', label: 'Listo' };
+  if (status?.type === 'idle' || completedUnloaded) return { key: 'idle', label: 'Inactivo' };
   if (status?.type === 'notLoaded') return { key: 'not-loaded', label: 'No cargado' };
   return { key: 'unknown', label: 'Desconocido' };
+}
+
+// Consulta únicamente el último turno, sin reanudar la sesión ni duplicar lecturas.
+function createUnloadedTurnResolver({ rpc, onUpdate, maxConcurrent = 3 }) {
+  const records = new Map();
+  const loadedInTab = new Set();
+  const queue = [];
+  let running = 0;
+  function drain() {
+    while (running < maxConcurrent && queue.length) {
+      const entry = queue.shift();
+      if (records.get(entry.id) !== entry) continue;
+      running++;
+      let request;
+      try { request = rpc('thread/turns/list', { threadId: entry.id, limit: 1, sortDirection: 'desc' }); }
+      catch (error) { request = Promise.reject(error); }
+      Promise.resolve(request).then((result) => {
+        if (records.get(entry.id) !== entry) return;
+        entry.result = result?.data?.[0]?.status || null;
+        entry.done = true;
+        onUpdate();
+      }, () => { if (records.get(entry.id) === entry) entry.done = true; })
+        .finally(() => { running--; drain(); });
+    }
+  }
+  return {
+    get(thread, status) {
+      if (!thread?.id) return null;
+      if (status?.type !== 'notLoaded') {
+        if (['idle', 'active', 'systemError'].includes(status?.type)) loadedInTab.add(thread.id);
+        records.delete(thread.id);
+        return null;
+      }
+      if (!loadedInTab.has(thread.id)) return null;
+      const version = JSON.stringify([thread.updatedAt ?? null, thread.recencyAt ?? null]);
+      let entry = records.get(thread.id);
+      if (!entry || entry.version !== version) {
+        entry = { id: thread.id, version, result: null, done: false };
+        records.set(thread.id, entry);
+        queue.push(entry);
+        drain();
+      }
+      return entry.done ? entry.result : null;
+    },
+    clear() { records.clear(); queue.length = 0; },
+  };
 }
 
 // Mantiene el control visual compacto y comunica el nombre fuera del color.
@@ -46,10 +94,10 @@ function chatOverviewPresentation(entries) {
 
 // La vista alternativa reúne estados sin descartar sesiones con metadatos ausentes.
 function groupThreadsByStatus(entries) {
-  const priority = ['error', 'approval', 'waiting', 'active', 'idle', 'not-loaded', 'unknown'];
+  const priority = ['ready', 'error', 'approval', 'waiting', 'active', 'idle', 'not-loaded', 'unknown'];
   const groups = new Map();
   for (const entry of entries || []) {
-    const info = threadStatusInfo(entry?.status, { pending: entry?.pending, active: entry?.active });
+    const info = threadStatusInfo(entry?.status, { pending: entry?.pending, active: entry?.active, unread: entry?.unread, lastTurnStatus: entry?.lastTurnStatus });
     if (!groups.has(info.key)) groups.set(info.key, { ...info, threads: [] });
     if (entry?.thread) groups.get(info.key).threads.push(entry.thread);
   }
@@ -89,7 +137,8 @@ function createThreadGroupingPreference(storage = null) {
 
 // Abrevia únicamente marcas del mismo día local y conserva fecha en los demás casos.
 function formatRecentMessageTime(date, now = new Date(), locale = undefined) {
-  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  const sameDay = date.getTime() <= now.getTime()
+    && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
   const options = sameDay ? { hour: 'numeric', minute: '2-digit' } : {
     year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
   };
@@ -115,6 +164,20 @@ function formatMessageTimeLabel(date, now = new Date(), locale = undefined) {
   const absolute = formatRecentMessageTime(date, now, locale);
   const elapsed = now.getTime() - date.getTime();
   return elapsed >= 0 && elapsed < 86400000 ? `${absolute} · ${formatUserRelativeTime(date, now, locale)}` : absolute;
+}
+
+// La lista usa antigüedad relativa solo para fechas reales menores a 24 horas.
+function formatThreadListTime(date, now = new Date(), locale = undefined) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return 'No disponible';
+  const elapsed = now.getTime() - date.getTime();
+  return elapsed >= 0 && elapsed < 86400000 ? formatUserRelativeTime(date, now, locale) : formatRecentMessageTime(date, now, locale);
+}
+
+// Mantiene la presentación relativa actual sin reconstruir filas ni mover el foco.
+function scheduleThreadListRefresh(refresh, win = globalThis.window) {
+  if (typeof refresh !== 'function' || typeof win?.setInterval !== 'function') return () => {};
+  const timer = win.setInterval(refresh, 60000);
+  return () => win.clearInterval?.(timer);
 }
 
 // Solo se presenta duración explícita y válida del daemon, una vez por turno finalizado.
@@ -198,5 +261,5 @@ function mountStartupLoader({ doc, win, getState }) {
   return { close: finish };
 }
 
-const threadStatusDomain = { threadStatusInfo, headerStatusPresentation, chatOverviewPresentation, groupThreadsByStatus, createThreadGroupingPreference, formatRecentMessageTime, placeMessageTimestamp, formatUserRelativeTime, formatMessageTimeLabel, completedTurnDurations, formatWorkedDuration, activeTurnElapsed, startupLoadingState, mountStartupLoader };
+const threadStatusDomain = { threadStatusInfo, createUnloadedTurnResolver, headerStatusPresentation, chatOverviewPresentation, groupThreadsByStatus, createThreadGroupingPreference, formatRecentMessageTime, placeMessageTimestamp, formatUserRelativeTime, formatMessageTimeLabel, formatThreadListTime, scheduleThreadListRefresh, completedTurnDurations, formatWorkedDuration, activeTurnElapsed, startupLoadingState, mountStartupLoader };
 if (typeof module !== 'undefined') module.exports = threadStatusDomain;

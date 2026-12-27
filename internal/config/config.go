@@ -22,6 +22,7 @@ type Settings struct {
 	StaticDir, CustomAssetDir, DefaultCWD, WorkspaceRoot                    string
 	InstructionsPath                                                        string
 	AppServerURL, AppServerToken, AppServerSocket                           string
+	FCMProjectID, FCMServiceAccountFile                                     string
 	UploadDir, UploadHostDir, StateDir                                      string
 	Host, Port                                                              string
 	AccessCode                                                              string
@@ -117,6 +118,13 @@ func Load() (Settings, error) {
 		}
 		socket = filepath.Join(home, ".codex", "app-server-control", "app-server-control.sock")
 	}
+	fcmProjectID, fcmServiceAccountFile := get("REMOTO_FCM_PROJECT_ID", ""), get("REMOTO_FCM_SERVICE_ACCOUNT_FILE", "")
+	if (fcmProjectID == "") != (fcmServiceAccountFile == "") {
+		return Settings{}, errors.New("REMOTO_FCM_PROJECT_ID and REMOTO_FCM_SERVICE_ACCOUNT_FILE must be configured together")
+	}
+	if fcmServiceAccountFile != "" && !filepath.IsAbs(fcmServiceAccountFile) {
+		return Settings{}, errors.New("REMOTO_FCM_SERVICE_ACCOUNT_FILE must be absolute")
+	}
 	return Settings{
 		StaticDir:        get("CODEX_WEB_STATIC_DIR", "vendor/sjtrny-codex-web/static"),
 		CustomAssetDir:   get("CODEX_WEB_CUSTOM_ASSET_DIR", "src/codex-web"),
@@ -124,7 +132,8 @@ func Load() (Settings, error) {
 		DefaultCWD:       defaultCWD, WorkspaceRoot: resolvedRoot,
 		AppServerURL: get("CODEX_APP_SERVER_URL", ""), AppServerToken: get("CODEX_APP_SERVER_TOKEN", ""),
 		AppServerSocket: socket,
-		UploadDir:       filepath.Clean(uploadDir), UploadHostDir: filepath.Clean(uploadHostDir),
+		FCMProjectID:    fcmProjectID, FCMServiceAccountFile: fcmServiceAccountFile,
+		UploadDir: filepath.Clean(uploadDir), UploadHostDir: filepath.Clean(uploadHostDir),
 		StateDir: filepath.Clean(stateDir), Host: get("HOST", "0.0.0.0"), Port: get("PORT", "8000"),
 		MaxUploadBytes: values[0], MaxUploadTotalBytes: values[1], MaxMessageBytes: values[2], HistoryChunkBytes: values[3], MaxUploadFiles: maxFiles,
 		ChatDefaults: chatDefaults, ShowToolActivity: showToolActivity,

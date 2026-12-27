@@ -1,6 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { hostImageUrl, attachImagePreview } = require('../../src/codex-web/images/preview.cjs');
+const { hostImageUrl, attachImagePreview, inlineImageSource, imageContentLabel } = require('../../src/codex-web/images/preview.cjs');
+
+test('las imágenes en data URL no se muestran como Base64 y conservan una vista segura', () => {
+  // Objetivo: mostrar imagen válida sin copiar su carga al texto de la conversación.
+  // ```mermaid
+  // flowchart LR
+  //   I[imagen del daemon] --> V{formato seguro?}
+  //   V -->|sí| P[vista previa]
+  //   V -->|no| L[etiqueta sin carga]
+  // ```
+  const image='data:image/png;base64,aGVsbG8=';
+  assert.equal(inlineImageSource(image), image);
+  assert.equal(imageContentLabel(image), '[Imagen adjunta]');
+  assert.equal(inlineImageSource('data:image/svg+xml;base64,PHN2Zz4='), null);
+  assert.equal(imageContentLabel('data:image/svg+xml;base64,PHN2Zz4='), '[Imagen adjunta]');
+  assert.equal(inlineImageSource('https://example.com/a.png'), null);
+});
 
 test('host image fallback uses the original absolute path without changing it', () => {
   // Objetivo: recuperar una imagen del anfitrión sin tratar rutas relativas como archivos autorizados.

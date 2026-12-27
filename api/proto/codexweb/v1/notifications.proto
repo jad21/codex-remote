@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package codexweb.v1;
+
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+// PushRegistration carries one sensitive installation destination. The API never echoes it.
+message PushRegistration {
+  string token = 1;
+}

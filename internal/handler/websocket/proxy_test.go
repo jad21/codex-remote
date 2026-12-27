@@ -98,8 +98,8 @@ func TestProxyRelaysAndInjectsInstructions(t *testing.T) {
 	}
 }
 
-// Objetivo: serializar mensajes de relay y pins que llegan por productores distintos.
-// Criterio: dos escrituras concurrentes conservan todos sus frames JSON sin corrupción ni carrera.
+// Objetivo: serializar relay, pins y snapshots de tags desde productores concurrentes.
+// Criterio: tres escritores conservan todos los frames tipados sin corrupción ni carrera.
 func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 	ready := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +113,7 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 		hub.Add(browser)
 		close(ready)
 		var writers sync.WaitGroup
-		writers.Add(2)
+		writers.Add(3)
 		go func() {
 			defer writers.Done()
 			for index := 0; index < 100; index++ {
@@ -126,6 +126,12 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 			defer writers.Done()
 			for index := 0; index < 100; index++ {
 				hub.PublishPins(models.PinSnapshot{StoreID: "fixture", Revision: int64(index), ThreadIDs: []string{}})
+			}
+		}()
+		go func() {
+			defer writers.Done()
+			for index := 0; index < 100; index++ {
+				hub.PublishTags(models.TagsSnapshot{StoreID: "fixture", Revision: int64(index), Tags: []models.Tag{}, Assignments: map[string][]string{}})
 			}
 		}()
 		writers.Wait()
@@ -145,8 +151,8 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 		t.Fatal("WebSocket writer did not start")
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	backendFrames, pinFrames := 0, 0
-	for count := 0; count < 200; count++ {
+	backendFrames, pinFrames, tagFrames := 0, 0, 0
+	for count := 0; count < 300; count++ {
 		kind, raw, err := conn.ReadMessage()
 		if err != nil {
 			t.Fatalf("frame %d: %v", count, err)
@@ -163,12 +169,14 @@ func TestBrowserConnSerializesConcurrentRelayAndHubWrites(t *testing.T) {
 			backendFrames++
 		case "codex-web/pins/updated":
 			pinFrames++
+		case "codex-web/tags/updated":
+			tagFrames++
 		default:
 			t.Fatalf("unexpected frame: %#v", frame)
 		}
 	}
-	if backendFrames != 100 || pinFrames != 100 {
-		t.Fatalf("backend=%d pins=%d", backendFrames, pinFrames)
+	if backendFrames != 100 || pinFrames != 100 || tagFrames != 100 {
+		t.Fatalf("backend=%d pins=%d tags=%d", backendFrames, pinFrames, tagFrames)
 	}
 	if err := conn.WriteMessage(websocket.BinaryMessage, []byte("received")); err != nil {
 		t.Fatal(err)

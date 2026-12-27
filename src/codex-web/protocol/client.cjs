@@ -193,6 +193,11 @@
       'GET /api/pins': { response: root.PinsResponse, map: mapPins },
       'PUT /api/pins': { request: root.PinUpdateRequest, response: root.PinsResponse, map: mapPins },
       'POST /api/pins/migrate': { request: root.PinMigrationRequest, response: root.PinsResponse, map: mapPins },
+      'GET /api/tags': { response: root.TagsResponse, map: mapTags },
+      'POST /api/tags': { request: root.TagCreateRequest, response: root.TagsResponse, map: mapTags },
+      'PUT /api/tags': { request: root.TagUpdateRequest, response: root.TagsResponse, map: mapTags },
+      'DELETE /api/tags': { request: root.TagDeleteRequest, response: root.TagsResponse, map: mapTags },
+      'PUT /api/tags/assign': { request: root.ThreadTagsRequest, response: root.TagsResponse, map: mapTags },
       'GET /api/themes': { response: root.ThemesResponse },
       'GET /api/preferences/theme': { response: root.ThemePreference, map: mapThemePreference },
       'PUT /api/preferences/theme': { request: root.ThemePreference, response: root.ThemePreference, map: mapThemePreference },
@@ -219,6 +224,14 @@
   function mapPins(value) {
     const revision = Number(value.revision || 0);
     return { storeId: value.storeId || '', revision: Number.isSafeInteger(revision) ? revision : value.revision, threadIds: value.threadIds || [] };
+  }
+
+  function mapTags(value) {
+    const assignments = {};
+    for (const item of value.assignments || []) assignments[item.threadId] = item.tagIds || [];
+    const revision = Number(value.revision || 0);
+    return { storeId: value.storeId || '', revision: Number.isSafeInteger(revision) ? revision : value.revision,
+      tags: value.tags || [], assignments, affectedConversations: value.affectedConversations || 0 };
   }
 
   function mapUploadResponse(value) {

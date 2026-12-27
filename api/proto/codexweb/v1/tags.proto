@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package codexweb.v1;
+option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+
+// Objetivo: compartir el catálogo de tags y sus asignaciones con revisión optimista.
+message TagInfo {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+}
+message ThreadTagAssignment {
+  string thread_id = 1;
+  repeated string tag_ids = 2;
+}
+message TagsResponse {
+  string store_id = 1;
+  int64 revision = 2;
+  repeated TagInfo tags = 3;
+  repeated ThreadTagAssignment assignments = 4;
+  uint32 affected_conversations = 5;
+}
+message TagCreateRequest {
+  string name = 1;
+  string color = 2;
+  string store_id = 3;
+  int64 revision = 4;
+}
+message TagUpdateRequest {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+  string store_id = 4;
+  int64 revision = 5;
+}
+message TagDeleteRequest {
+  string id = 1;
+  string store_id = 2;
+  int64 revision = 3;
+  uint32 expected_assignments = 4;
+}
+message ThreadTagsRequest {
+  string thread_id = 1;
+  repeated string tag_ids = 2;
+  string store_id = 3;
+  int64 revision = 4;
+}

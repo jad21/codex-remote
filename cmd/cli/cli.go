@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net"
@@ -11,6 +12,9 @@ import (
 	"github.com/jad21/remoto/internal/app"
 	"github.com/jad21/remoto/internal/auth"
 	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/remoto/internal/notifications/fcm"
+	"github.com/jad21/remoto/internal/notifications/observer"
 	"github.com/jad21/remoto/internal/startup/access"
 )
 
@@ -25,9 +29,26 @@ func Run() error {
 		return err
 	}
 	settings.AccessCode = code
-	handler, err := app.New(settings)
+	services, err := app.NewWithServices(settings)
 	if err != nil {
 		return err
+	}
+	handler := services.Handler
+	if settings.FCMProjectID != "" {
+		sender, senderErr := fcm.New(settings.FCMProjectID, settings.FCMServiceAccountFile)
+		if senderErr != nil {
+			return senderErr
+		}
+		pushObserver, observerErr := observer.New(models.AppServerEndpoint{URL: settings.AppServerURL, Token: settings.AppServerToken, Socket: settings.AppServerSocket}, services.PushRegistrations, sender)
+		if observerErr != nil {
+			return observerErr
+		}
+		pushObserver.SetErrorHandler(func(err error) {
+			log.Printf("El observador FCM falló en etapa=%s; reintentará con una línea base segura", observer.FailureCategory(err))
+		})
+		observerContext, stopObserver := context.WithCancel(context.Background())
+		defer stopObserver()
+		go pushObserver.Run(observerContext)
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort(settings.Host, settings.Port))
 	if err != nil {

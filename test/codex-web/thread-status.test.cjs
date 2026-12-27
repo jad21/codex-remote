@@ -21,6 +21,50 @@ test('prioriza espera pendiente y actividad local sin inventar estado desconocid
   assert.deepEqual(threadStatusInfo({type:'active',activeFlags:['waitingOnApproval']}, {pending:true}), {key:'approval',label:'Esperando aprobación'});
 });
 
+test('clasifica no cargada solo si el último turno terminó de forma confirmada', () => {
+  // Objetivo: distinguir finalización verificable de ausencia de datos sin alterar el estado del daemon.
+  // ```mermaid
+  // flowchart LR
+  //   N[no cargada] --> T{último turno}
+  //   T -->|completado| I[inactiva o lista]
+  //   T -->|sin confirmar| U[no cargada]
+  // ```
+  assert.equal(threadStatusInfo({type:'notLoaded'}, {lastTurnStatus:'completed'}).key, 'idle');
+  assert.equal(threadStatusInfo({type:'notLoaded'}, {lastTurnStatus:'completed',unread:true}).key, 'ready');
+  assert.equal(threadStatusInfo({type:'notLoaded'}, {lastTurnStatus:'inProgress'}).key, 'not-loaded');
+  assert.equal(threadStatusInfo({type:'notLoaded'}, {lastTurnStatus:'completed',pending:true}).key, 'waiting');
+  assert.equal(threadStatusInfo({type:'active'}, {lastTurnStatus:'completed'}).key, 'active');
+  assert.equal(groupThreadsByStatus([{thread:{id:'a'},status:{type:'notLoaded'},lastTurnStatus:'completed'}])[0].key, 'idle');
+});
+
+test('consulta el último turno sin reanudar y descarta respuestas de versiones anteriores', async () => {
+  // Objetivo: limitar consultas y evitar que una lectura antigua cambie el estado actualizado.
+  // ```mermaid
+  // flowchart LR
+  //   R[resumen] --> Q[consulta limitada]
+  //   Q -->|misma versión| C[caché]
+  //   Q -->|versión cambió| X[descartar]
+  // ```
+  const { createUnloadedTurnResolver } = require('../../src/codex-web/threads/status.cjs');
+  const requests=[]; const releases=[]; let updates=0;
+  const resolver=createUnloadedTurnResolver({rpc:(method,params)=>{requests.push([method,params]);return new Promise(resolve=>releases.push(resolve));},onUpdate:()=>updates++});
+  assert.equal(resolver.get({id:'never-loaded',updatedAt:1}, {type:'notLoaded'}), null);
+  assert.equal(requests.length,0,'no se consulta una sesión que esta pestaña nunca vio cargada');
+  resolver.get({id:'a',updatedAt:1}, {type:'idle'});
+  assert.equal(resolver.get({id:'a',updatedAt:1}, {type:'notLoaded'}), null);
+  resolver.get({id:'a',updatedAt:1}, {type:'notLoaded'});
+  assert.equal(requests.length,1);
+  assert.deepEqual(requests[0],['thread/turns/list',{threadId:'a',limit:1,sortDirection:'desc'}]);
+  resolver.get({id:'a',updatedAt:2}, {type:'notLoaded'});
+  releases[0]({data:[{status:'completed'}]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(resolver.get({id:'a',updatedAt:2}, {type:'notLoaded'}), null);
+  releases[1]({data:[{status:'completed'}]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(resolver.get({id:'a',updatedAt:2}, {type:'notLoaded'}), 'completed');
+  assert.equal(updates,1);
+});
+
 // La vista por estado agrupa con el mismo mapeo y coloca primero errores y esperas.
 test('ordena grupos por atención y conserva sesiones de estado desconocido', () => {
   const groups = groupThreadsByStatus([
@@ -31,6 +75,29 @@ test('ordena grupos por atención y conserva sesiones de estado desconocido', ()
   ]);
   assert.deepEqual(groups.map(group => [group.key, group.threads.map(thread => thread.id)]), [
     ['error',['error']], ['waiting',['wait']], ['idle',['idle']], ['unknown',['missing']],
+  ]);
+});
+
+// Un resultado sin leer queda en «Listo»; al leerlo vuelve al estado real del daemon.
+test('agrupa resultados listos no leídos sin ocultar actividad ni preguntas pendientes', () => {
+  const entries = [
+    {thread:{id:'ready'},status:{type:'idle'},unread:true},
+    {thread:{id:'error'},status:{type:'systemError'}},
+    {thread:{id:'idle'},status:{type:'idle'}},
+    {thread:{id:'running'},status:{type:'active'},unread:true},
+    {thread:{id:'waiting'},status:{type:'idle'},pending:true,unread:true},
+  ];
+  const groups = groupThreadsByStatus(entries);
+  assert.deepEqual(groups.map(group => [group.key, group.label, group.threads.map(thread => thread.id)]), [
+    ['ready','Listo',['ready']],
+    ['error','Error',['error']],
+    ['waiting','Esperando respuesta',['waiting']],
+    ['active','Activo',['running']],
+    ['idle','Inactivo',['idle']],
+  ]);
+  entries[0].unread = false;
+  assert.deepEqual(groupThreadsByStatus(entries).map(group => [group.key, group.threads.map(thread => thread.id)]), [
+    ['error',['error']], ['waiting',['waiting']], ['active',['running']], ['idle',['ready','idle']],
   ]);
 });
 
@@ -103,6 +170,7 @@ test('las marcas de hoy muestran la hora y las anteriores conservan fecha', () =
   const formatted = formatRecentMessageTime(today, now, 'en-US');
   assert.equal(formatted, '1:35 PM');
   assert.match(formatRecentMessageTime(yesterday, now, 'en-US'), /Dec 23, 2026/);
+  assert.match(formatRecentMessageTime(new Date(2026, 11, 24, 18, 5), now, 'en-US'), /Dec 24, 2026/);
   assert.match(formatRecentMessageTime(tomorrow, now, 'en-US'), /Dec 25, 2026/);
 });
 
@@ -151,7 +219,31 @@ test('la fecha precede al tiempo relativo solo durante las primeras 24 horas', (
   const now = new Date(2026, 11, 24, 17, 0);
   assert.equal(formatMessageTimeLabel(new Date(2026, 11, 24, 16, 0), now, 'en-US'), '4:00 PM · 1 hour ago');
   assert.equal(formatMessageTimeLabel(new Date(2026, 11, 23, 17, 0), now, 'en-US'), 'Dec 23, 2026, 05:00:00 PM');
-  assert.equal(formatMessageTimeLabel(new Date(2026, 11, 24, 18, 0), now, 'en-US'), '6:00 PM');
+  assert.equal(formatMessageTimeLabel(new Date(2026, 11, 24, 18, 0), now, 'en-US'), 'Dec 24, 2026, 06:00:00 PM');
+});
+
+test('el menú de sesiones muestra timeago durante menos de 24 horas', () => {
+  // Objetivo: presentar actividad reciente relativa y volver a fecha completa al cumplir 24 horas.
+  // Flujo: fecha real válida → relativa antes de 24 h; límite o dato ausente → fecha absoluta.
+  const { formatThreadListTime } = require('../../src/codex-web/threads/status.cjs');
+  const now = new Date('2026-12-24T18:00:00Z');
+  assert.equal(formatThreadListTime(new Date('2026-12-24T17:00:00Z'), now, 'es'), 'hace 1 hora');
+  assert.match(formatThreadListTime(new Date('2026-12-23T18:00:00Z'), now, 'es'), /2026/);
+  assert.match(formatThreadListTime(null, now, 'es'), /No disponible/);
+});
+
+test('el refresco periódico conserva el callback sin recrear el contenedor', () => {
+  // Objetivo: actualizar etiquetas con el reloj sin reinstanciar nodos ni cambiar foco.
+  const { scheduleThreadListRefresh } = require('../../src/codex-web/threads/status.cjs');
+  let callback; let delay; let cleared;
+  const win = { setInterval(fn, ms) { callback = fn; delay = ms; return 9; }, clearInterval(id) { cleared = id; } };
+  let refreshes = 0;
+  const stop = scheduleThreadListRefresh(() => refreshes++, win);
+  callback();
+  assert.equal(delay, 60000);
+  assert.equal(refreshes, 1);
+  stop();
+  assert.equal(cleared, 9);
 });
 
 test('el tiempo en curso usa el inicio real y no inventa valores ausentes', () => {

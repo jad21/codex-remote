@@ -55,14 +55,15 @@ func TestChatPathsServeIndex(t *testing.T) {
 	}
 }
 
-// Objetivo: conservar las rutas de módulos locales y el MIME de la vista previa de imágenes.
-// Flujo: GET ruta pública .js → archivo .cjs local → JavaScript servido con el MIME correcto.
+// Objetivo: conservar las rutas de módulos locales, incluido el binding previo a los widgets de conversación.
+// Flujo: GET ruta pública .js → archivo local mapeado → JavaScript servido con el MIME correcto.
 func TestServesCustomModulesAndImagePreview(t *testing.T) {
 	settings := fixture(t)
 	for path, content := range map[string]string{
-		"images/preview.cjs":   "preview-module",
-		"threads/title.cjs":    "title-module",
-		"threads/activity.cjs": "activity-module",
+		"images/preview.cjs":           "preview-module",
+		"threads/title.cjs":            "title-module",
+		"threads/activity.cjs":         "activity-module",
+		"conversation-actions/hold.js": "hold-action-binding",
 	} {
 		name := filepath.Join(settings.CustomAssetDir, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
@@ -74,9 +75,10 @@ func TestServesCustomModulesAndImagePreview(t *testing.T) {
 	}
 	handler := fixtureHandler(settings)
 	for path, want := range map[string]string{
-		"/codex-web/images/preview.js":   "preview-module",
-		"/codex-web/threads/title.js":    "title-module",
-		"/codex-web/threads/activity.js": "activity-module",
+		"/codex-web/images/preview.js":            "preview-module",
+		"/codex-web/threads/title.js":             "title-module",
+		"/codex-web/threads/activity.js":          "activity-module",
+		"/codex-web/conversation-actions/hold.js": "hold-action-binding",
 	} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))

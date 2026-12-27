@@ -60,6 +60,29 @@ test('respeta visibilidad y recupera marca no leída', () => {
   assert.equal(createAgentTransitions(storage).isUnread('b'), true);
 });
 
+test('no muestra alerta de finalización de la sesión visible por evento ni inventario', () => {
+  // Objetivo: evitar avisos de lo que ya se está viendo, sin perder avisos de otras sesiones.
+  // ```mermaid
+  // flowchart LR
+  //   F[finalización] --> V{sesión visible?}
+  //   V -->|sí| N[sin alerta ni marca]
+  //   V -->|no| A[alerta y marca]
+  // ```
+  const options = { visible: true, visibleThreadId: 'a' };
+  const snapshot = createAgentTransitions();
+  snapshot.observe([{ id: 'a', active: true }], options);
+  assert.deepEqual(snapshot.observe([{ id: 'a', active: false }], options), []);
+  assert.deepEqual(snapshot.completed('a', 't1', 'completed', 'Actual', true), []);
+  assert.equal(snapshot.isUnread('a'), false);
+  const event = createAgentTransitions();
+  event.observe([{ id: 'a', active: true }], options);
+  assert.deepEqual(event.completed('a', 't1', 'completed', 'Actual', true), []);
+  assert.deepEqual(event.observe([{ id: 'a', active: false }], options), []);
+  assert.equal(event.isUnread('a'), false);
+  assert.equal(event.completed('b', 't2', 'completed', 'Otra', false).length, 1);
+  assert.equal(event.isUnread('b'), true);
+});
+
 test('terminar un hijo no alerta pero conserva el resultado no leído bajo su padre', () => {
   // Objetivo: una relación padre-hijo confirmada agrupa el resultado nuevo sin toast de fin.
   // ```mermaid

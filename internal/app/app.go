@@ -17,11 +17,14 @@ import (
 	apiHandler "github.com/jad21/remoto/internal/handler/api"
 	assetHandler "github.com/jad21/remoto/internal/handler/assets"
 	wsproxy "github.com/jad21/remoto/internal/handler/websocket"
+	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/remoto/internal/notifications/registrations"
 	"github.com/jad21/remoto/internal/protocol/dynamic"
 	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
 	"github.com/jad21/remoto/internal/protocol/httpcompress"
 	"github.com/jad21/remoto/internal/repository/pins"
 	"github.com/jad21/remoto/internal/repository/soundpreferences"
+	"github.com/jad21/remoto/internal/repository/tags"
 	"github.com/jad21/remoto/internal/service/daemon"
 	"google.golang.org/protobuf/proto"
 )
@@ -29,10 +32,25 @@ import (
 // Config is the explicit application boundary; values are injected by startup and tests.
 type Config = config.Settings
 
+// Services exposes the composed handler and shared instance-wide push store to startup workers.
+type Services struct {
+	Handler           http.Handler
+	PushRegistrations models.PushRegistrationStore
+}
+
 const appVersion = "0.9.3"
 
 // New builds the Codex Web HTTP application without starting a listener.
 func New(settings Config) (http.Handler, error) {
+	services, err := NewWithServices(settings)
+	if err != nil {
+		return nil, err
+	}
+	return services.Handler, nil
+}
+
+// NewWithServices composes HTTP handlers and returns the shared stores used by background workers.
+func NewWithServices(settings Config) (*Services, error) {
 	if strings.TrimSpace(settings.StaticDir) == "" {
 		return nil, errors.New("static directory is required")
 	}
@@ -64,14 +82,22 @@ func New(settings Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	tagStore, err := tags.New(stateDir)
+	if err != nil {
+		return nil, err
+	}
 	soundPreferenceStore, err := soundpreferences.New(stateDir)
+	if err != nil {
+		return nil, err
+	}
+	pushRegistrationStore, err := registrations.NewFileStore(filepath.Join(stateDir, "push", "fcm-registrations.json"))
 	if err != nil {
 		return nil, err
 	}
 	hub := wsproxy.NewHub()
 	proxy := wsproxy.NewProxy(daemon.Endpoint{URL: settings.AppServerURL, Token: settings.AppServerToken, Socket: settings.AppServerSocket}, strings.TrimSpace(string(instructions)), settings.MaxMessageBytes, hub)
 	proxy.PinStore = pinStore
-	api, err := apiHandler.New(settings, pinStore, hub, soundPreferenceStore)
+	api, err := apiHandler.NewWithTags(settings, pinStore, hub, soundPreferenceStore, tagStore, pushRegistrationStore)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +174,7 @@ func New(settings Config) (http.Handler, error) {
 		secured.Handle("/", accessManager.Middleware(handler))
 		handler = secured
 	}
-	return handler, nil
+	return &Services{Handler: handler, PushRegistrations: pushRegistrationStore}, nil
 }
 
 // headSemantics mirrors aiohttp web.get: GET routes accept HEAD, retain GET headers/status,

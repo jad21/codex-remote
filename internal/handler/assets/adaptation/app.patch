@@ -1,6 +1,6 @@
 --- upstream
 +++ adapted
-@@ -222,6 +222,8 @@
+@@ -220,6 +220,9 @@
    newThreadSettings: emptyChatSettings(),
    settingsOpen: false,
    composerDrafts: new Map(),
@@ -9,7 +9,8 @@
 +  promptComposing: false,
    composerKey: "new:0",
    promptHistoryByThread: new Map(),
-@@ -279,32 +279,56 @@
+   promptHistoryIndexesByThread: new Map(),
+@@ -279,32 +282,56 @@
  }
  
  function themeName(value) {
@@ -75,7 +76,7 @@
  }
  
  function setPreferencesOpen(open, moveFocus = true) {
-@@ -404,6 +428,7 @@
+@@ -404,6 +431,7 @@
  }
  
  function applyUsageLimits(result) {
@@ -83,7 +84,7 @@
    if (!result || typeof result !== "object") return;
    const accountId = typeof result.accountId === "string" ? result.accountId : null;
    if (accountId) {
-@@ -502,6 +527,12 @@
+@@ -502,6 +530,12 @@
    updateResponseForkControls();
    renderRequests();
    renderPendingQuestions();
@@ -96,7 +97,7 @@
    renderThinkingIndicator(busy);
    renderModelStatus();
  }
-@@ -515,12 +546,24 @@
+@@ -515,12 +549,26 @@
    const turnId = selectedTurnId();
    const stopping = state.interruptingTurns.has(turnId);
    const hasInput = Boolean(ui.prompt.value.trim() || state.attachments.length || state.uploading);
@@ -124,7 +125,7 @@
    // Stop is a deliberate button action. Enter in the text box only sends input.
    ui.send.type = stop || stopping ? "button" : "submit";
    ui.send.title = stop || stopping ? "Stop the current task"
-@@ -688,6 +731,9 @@
+@@ -688,11 +736,15 @@
        questions.push({
          key: JSON.stringify([state.threadId, selectedTurnId(), item.id, index]),
          text: inputQuestionText(question),
@@ -134,10 +135,13 @@
        });
      }
    }
-@@ -695,1 +738,2 @@
+ 
    const shouldFollow = shouldFollowMessages();
 +  asyncQuestionsWidget?.syncPending(questions.filter((question) => question.async).map((question) => question.key));
-@@ -719,12 +765,21 @@
+   const keys = new Set(questions.map((question) => question.key));
+   const added = questions.some((question) => !state.questionNodes.has(question.key));
+   let changed = ui.pendingQuestions.hidden !== !questions.length;
+@@ -719,12 +771,21 @@
      }
      if (entry.text !== question.text) {
        entry.text = question.text;
@@ -163,7 +167,7 @@
      if (ui.pendingQuestionsList.children[index] !== entry.node) {
        ui.pendingQuestionsList.insertBefore(entry.node, ui.pendingQuestionsList.children[index] || null);
        changed = true;
-@@ -733,9 +788,12 @@
+@@ -733,9 +794,12 @@
    const title = `${questions.length} question${questions.length === 1 ? "" : "s"} awaiting your reply`;
    if (ui.pendingQuestionsTitle.textContent !== title) ui.pendingQuestionsTitle.textContent = title;
    const inputRequest = selectedInputRequest();
@@ -179,16 +183,16 @@
    if (ui.pendingQuestionsHint.textContent !== hint) {
      ui.pendingQuestionsHint.textContent = hint;
      changed = true;
-@@ -1145,6 +1203,7 @@
+@@ -1145,6 +1209,8 @@
  }
  
  function mergeThreadSnapshot(thread) {
 +  if (thread?.id === state.threadId) threadSubagentsWidget.select(thread.id, thread);
-+  if (thread?.id === state.threadId) threadTitleWidget.contextChanged();
++  if (thread?.id === state.threadId) threadTitleWidget.contextChanged(thread);
    if (!thread?.id) return null;
    rememberChatModel(thread.id, thread.model);
    const previous = state.threadCache.get(thread.id);
-@@ -1227,19 +1286,15 @@
+@@ -1227,38 +1293,51 @@
  }
  
  function saveComposerDraft(key = state.composerKey) {
@@ -215,7 +219,6 @@
    updateComposerAction();
  }
  
-@@ -1246,6 +1309,7 @@
  function clearComposerDraft(key = state.composerKey) {
    state.composerDrafts.delete(key);
 +  state.pendingComposerSubmissions.delete(key);
@@ -224,8 +227,7 @@
    resetPromptHistoryNavigation();
    updateComposerAction();
  }
-
-@@ -1253,5 +1317,10 @@
+ 
  function moveComposerDraft(fromKey, toKey) {
 -  if (fromKey === toKey || !state.composerDrafts.has(fromKey)) return;
 -  state.composerDrafts.set(toKey, state.composerDrafts.get(fromKey));
@@ -244,8 +246,7 @@
 +    state.pendingComposerSubmissions.delete(fromKey);
 +  }
  }
-
-@@ -1260,6 +1329,7 @@
+ 
  function handlePromptInput() {
    resetPromptHistoryNavigation();
 +  state.composerDraftRevisions.set(state.composerKey, (state.composerDraftRevisions.get(state.composerKey) || 0) + 1);
@@ -254,8 +255,7 @@
    updateComposerAction();
    if (state.followPresent) jumpToPresent();
  }
-
-@@ -1434,7 +1512,10 @@
+@@ -1434,7 +1513,10 @@
  
  function effectiveChatSettings(value = {}) {
    const overrides = normalizeChatSettings(value);
@@ -267,7 +267,7 @@
    if (state.threadId) effective.model = state.chatModels.get(state.threadId) || "";
    for (const field of CHAT_SETTING_FIELDS) {
      if (overrides[field]) effective[field] = overrides[field];
-@@ -1792,13 +1850,7 @@
+@@ -1792,13 +1874,7 @@
  }
  
  function turnSettingsParams(settings) {
@@ -282,7 +282,7 @@
  }
  
  function threadSettingsParams(settings) {
-@@ -1888,7 +1940,7 @@
+@@ -1888,7 +1964,7 @@
    try {
      const [models, config, requirements, profiles] = await Promise.allSettled([
        listAvailableModels(),
@@ -291,13 +291,12 @@
        rpc("configRequirements/read", {}),
        rpc("permissionProfile/list", { cwd: currentWorkingFolder() }),
      ]);
-@@ -1897,4 +1949,5 @@
+@@ -1896,11 +1972,18 @@
      if (models.status === "fulfilled") {
        state.models = models.value;
        state.modelsLoaded = true;
 +      threadSubagentsWidget.modelsChanged();
        ui.modelCatalogStatus.textContent = `${state.models.length} models available. Speed and reasoning options depend on the model.`;
-@@ -1900,7 +1952,13 @@
      } else {
        ui.modelCatalogStatus.textContent = `Could not refresh models: ${models.reason.message}. Previous choices are unchanged.`;
      }
@@ -312,7 +311,7 @@
      if (requirements.status === "fulfilled") {
        state.configRequirements = requirements.value?.requirements || null;
      }
-@@ -2034,14 +2092,7 @@
+@@ -2034,14 +2117,7 @@
      button.setAttribute("aria-hidden", String(!mobile));
      button.setAttribute("tabindex", mobile ? "0" : "-1");
      button.setAttribute("aria-expanded", String(state.sidebarOpen));
@@ -328,31 +327,47 @@
    }
  }
  
-@@ -3065,10 +3065,10 @@
- function send(message) {
+@@ -2049,6 +2125,7 @@
+   const nextOpen = Boolean(open);
+   if (nextOpen) cancelSidebarSwipe();
+   state.sidebarOpen = nextOpen;
++  ui.shell.classList.toggle("sessions-page", sidebarIsMobile() && nextOpen);
+   syncSidebarVisibility();
+   if (moveFocus && sidebarIsMobile()) {
+     const returnTarget = state.searchOpen ? ui.searchMenu : ui.menu;
+@@ -3065,7 +3142,7 @@
    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
      throw new Error("Codex connection is not open");
    }
 -  state.ws.send(JSON.stringify(message));
 +  state.ws.send(CodexWebProtocolClient.encodeRPC(message));
  }
-@@ -3114,7 +3114,8 @@
+ 
+ function rpc(method, params = {}, timeoutMs = 60000, auditSource = "") {
+@@ -3111,7 +3188,8 @@
+   updateControls();
+ 
    const scheme = location.protocol === "https:" ? "wss:" : "ws:";
 -  const socket = new WebSocket(`${scheme}//${location.host}/ws`);
 +  const socket = new WebSocket(`${scheme}//${location.host}/ws`, "codexweb.protobuf.v1");
 +  socket.binaryType = "arraybuffer";
    state.ws = socket;
-@@ -3128,6 +3179,8 @@
+ 
+   socket.addEventListener("open", async () => {
+@@ -3128,6 +3206,10 @@
        state.connectionGeneration += 1;
        state.ready = true;
        setStatus("connected", "online");
 +      queueWidget?.connectionChanged(true);
++      tagsWidget.connectionChanged();
 +      threadSubagentsWidget.connectionChanged();
 +      threadTitleWidget.contextChanged();
        accountControls?.connectionChanged(true);
        notice("");
        updateControls();
-@@ -3151,7 +3152,7 @@
++      renderThreads(state.threads);
+@@ -3151,7 +3232,7 @@
+ 
    socket.addEventListener("message", (event) => {
      try {
 -      handleMessage(JSON.parse(event.data));
@@ -360,20 +375,23 @@
      } catch (error) {
        notice(`Bad server message: ${error.message}`);
      }
-@@ -3160,6 +3213,8 @@
+@@ -3160,6 +3242,11 @@
    socket.addEventListener("close", () => {
      if (state.ws !== socket) return;
      state.ready = false;
 +    queueWidget?.connectionChanged(false);
++    tagsWidget.connectionChanged();
 +    threadTitleWidget.contextChanged();
 +    agentStatusToasts.resetBaseline();
++    unloadedTurnResolver.clear();
      accountControls?.connectionChanged(false);
      window.clearTimeout(state.usageRefreshTimer);
      state.activeTurns.clear();
-@@ -3255,6 +3310,10 @@
+@@ -3255,6 +3339,11 @@
  }
  
  function handleNotification(method, params) {
++  tagsWidget.handleNotification(method, params);
 +  contextWidget.handleNotification(method, params);
 +  threadSubagentsWidget.handleNotification(method, params);
 +  threadTitleWidget.handleNotification(method, params);
@@ -381,7 +399,15 @@
    accountControls?.notification(method, params);
    switch (method) {
      case "codex-web/pins/updated":
-@@ -3326,6 +3385,7 @@
+@@ -3275,6 +3364,7 @@
+       void refreshUsageLimits();
+       return;
+     case "codex-web/connected":
++      tagsWidget.refresh();
+       return;
+     case "codex-web/error":
+       notice(params.message || "Proxy error");
+@@ -3326,6 +3416,7 @@
        refreshThreads();
        return;
      case "turn/started":
@@ -389,7 +415,7 @@
        {
          const summary = state.threadQuestionTurns.get(params.threadId);
          const previous = summary?.turn;
-@@ -3341,6 +3401,18 @@
+@@ -3341,6 +3432,18 @@
        refreshThreads();
        return;
      case "turn/completed":
@@ -408,7 +434,7 @@
        observeUsageLimitError(params.turn?.error);
        // item/* notifications are the ordering authority for a live turn. The
        // completion snapshot can omit live-only tools and use canonical IDs, so
-@@ -3405,31 +3477,19 @@
+@@ -3405,31 +3508,19 @@
        appendCachedReasoning(params);
        reconcileMissingTurnPrefix(params);
        if (params.threadId === state.threadId) {
@@ -446,7 +472,13 @@
        removeRequest(params.requestId);
        return;
      case "error":
-@@ -3643,6 +3703,7 @@
+@@ -3576,1 +3667,2 @@
+ function attachmentDownloadUrl(attachment) {
++  if (CodexImagePreview.inlineImageSource(attachment?.path)) return attachment.path;
+@@ -3582,1 +3674,2 @@
+ function attachmentPreviewUrl(attachment) {
++  if (CodexImagePreview.inlineImageSource(attachment?.path)) return attachment.path;
+@@ -3643,6 +3734,7 @@
        preview.setAttribute("loading", "lazy");
        preview.setAttribute("decoding", "async");
        link.append(preview);
@@ -454,7 +486,7 @@
      }
  
      const label = document.createElement("span");
-@@ -3776,9 +3837,11 @@
+@@ -3776,9 +3868,11 @@
    const turn = findCachedTurn(cachedThread(entry.threadId, false), entry.turnId);
    const model = validTurnModel(turn?.model) ? turn.model
      : state.turnModels.get(turnModelKey(entry.threadId, entry.turnId));
@@ -469,16 +501,24 @@
  }
  
  function renderMessageTimestamp(entry, time) {
-@@ -4143,6 +4208,7 @@
+@@ -4027,1 +4120,1 @@
+-      if (part?.type === "image") return `[Image: ${part.url || "remote image"}]`;
++      if (part?.type === "image") return CodexImagePreview.imageContentLabel(part.url);
+@@ -4079,2 +4172,4 @@
+     } else if (part?.type === "image") {
+-      textParts.push(`[Image: ${part.url || "remote image"}]`);
++      const inlineImage = CodexImagePreview.inlineImageSource(part.url);
++      if (inlineImage) localImages.push({ image: true, name: "Imagen adjunta", path: inlineImage });
++      else textParts.push(CodexImagePreview.imageContentLabel(part.url));
+@@ -4142,6 +4236,7 @@
+ 
  function showPromptHistoryValue(value) {
    ui.prompt.value = value;
 +  state.composerDraftRevisions.set(state.composerKey, (state.composerDraftRevisions.get(state.composerKey) || 0) + 1);
    saveComposerDraft();
    updateComposerAction();
    ui.prompt.setSelectionRange?.(value.length, value.length);
- }
-
-@@ -4245,36 +4315,67 @@
+@@ -4245,36 +4340,67 @@
        upsertActivity(itemId, "plan", item.text || "", false, threadId, turnId, false, messageTime);
        break;
      case "reasoning": {
@@ -555,7 +595,7 @@
      case "mcpToolCall":
        upsertToolActivity(
          itemId,
-@@ -4603,6 +4697,7 @@
+@@ -4603,6 +4729,7 @@
  function renderCachedThread(entry) {
    const thread = entry.thread;
    ui.title.textContent = threadLabel(thread);
@@ -563,7 +603,7 @@
    renderWorkingFolder();
    renderThreadHistory(thread);
    if (!entry.followPresent) {
-@@ -4757,8 +4852,7 @@
+@@ -4757,8 +4884,7 @@
  }
  
  function threadHref(threadId) {
@@ -573,17 +613,21 @@
  }
  
  function replaceThreadLocation(threadId) {
-@@ -4779,6 +4873,9 @@
+@@ -4779,6 +4905,9 @@
      && !event.shiftKey;
  }
  
++// Resolver el último turno no reanuda ni abre las conversaciones.
++const unloadedTurnResolver = threadStatusDomain.createUnloadedTurnResolver({
++  rpc, onUpdate: () => { if (state.ready) renderThreads(state.threads); },
++});
 +// Sincroniza la vista cuando otra pestaña modifica sus carpetas.
 +document.addEventListener("workspace-visibility-changed", () => renderThreads(state.threads));
 +document.addEventListener("subagents-changed", () => renderThreads(state.threads));
  function renderThreads(threads, reconcileActivity = false) {
    const sortedThreads = sortThreadsByActivity(threads);
    for (const thread of sortedThreads) {
-@@ -4795,20 +4892,186 @@
+@@ -4795,20 +4924,203 @@
      }
    }
    const pendingQuestions = new Set(sortedThreads.filter(threadHasPendingQuestions).map((thread) => thread.id));
@@ -649,11 +693,13 @@
 +      || state.submittingThreads.has(thread.id);
 +    const pending = pendingQuestions.has(thread.id);
 +    const unread = agentStatusToasts.isUnread(thread.id);
-+    return { status, active, pending, unread,
-+      info: threadStatusDomain.threadStatusInfo(status, { active, pending }) };
++    const lastTurnStatus = state.ready ? unloadedTurnResolver.get(thread, status) : null;
++    return { status, active, pending, unread, lastTurnStatus,
++      info: threadStatusDomain.threadStatusInfo(status, { active, pending, unread, lastTurnStatus }) };
 +  };
 +  const shouldHideNotLoaded = (thread) => {
 +    const current = stateForThread(thread);
++    if (current.info.key !== "not-loaded") return false;
 +    return workspaceGrouping.shouldHideUnloadedThread({ ...thread, status: current.status }, {
 +      selectedThreadId: state.threadId, active: current.active,
 +      pending: current.pending, unread: current.unread,
@@ -670,7 +716,8 @@
 +  if (statusMode) {
 +    const statusGroups = threadStatusDomain.groupThreadsByStatus(sortedThreads.map((thread) => {
 +      const current = stateForThread(thread);
-+      return { thread, status: current.status, active: current.active, pending: current.pending };
++      return { thread, status: current.status, active: current.active,
++        pending: current.pending, unread: current.unread, lastTurnStatus: current.lastTurnStatus };
 +    }));
 +    for (const statusGroup of statusGroups) {
 +      const statusPath = `status:${statusGroup.key}`;
@@ -771,8 +818,9 @@
 +    const threadPending = pendingQuestions.has(thread.id);
 +    const threadUnread = agentStatusToasts.isUnread(thread.id);
 +    const mustRemainVisible = thread.id === state.threadId || threadActive || threadPending || threadUnread;
-+    row.hidden = (!statusMode && workspaceVisibility.isCollapsed(path))
++    const tagsBaseHidden = (!statusMode && workspaceVisibility.isCollapsed(path))
 +      || (!mustRemainVisible && shouldHideNotLoaded(thread) && !notLoadedVisibility.isExpanded(path));
++    row.hidden = tagsBaseHidden;
 +    let unread = link.querySelector(".thread-unread-badge");
 +    if (!unread) {
 +      unread = document.createElement("span");
@@ -786,9 +834,20 @@
      question.hidden = !pendingQuestions.has(thread.id);
      const pinned = state.pinnedThreads.has(thread.id);
      row.classList.toggle("pinned", pinned);
-@@ -4825,1 +5088,12 @@
+@@ -4822,7 +5134,25 @@
+     const timestamp = activityTimestamp
+       ? new Date(activityTimestamp * 1000).toLocaleString()
+       : "Unknown time";
 -    meta.textContent = `${timestamp} · ${running ? "active" : (status?.type || "unknown")}`;
-+    meta.replaceChildren(document.createTextNode(`${timestamp} · ${running ? "active" : (status?.type || "unknown")}`));
++    const activityDate = activityTimestamp ? new Date(activityTimestamp * 1000) : null;
++    const timeLabel = threadStatusDomain.formatThreadListTime(activityDate, new Date(), navigator.language);
++    meta.title = activityDate ? activityDate.toLocaleString() : "Fecha no disponible";
++    meta.classList.add("thread-meta");
++    meta.dataset.activityTimestamp = activityTimestamp ? String(activityTimestamp) : "";
++    meta.dataset.statusMode = String(statusMode);
++    meta.dataset.running = String(running);
++    meta.dataset.status = status?.type || "unknown";
++    meta.replaceChildren(document.createTextNode(workspaceGrouping.threadMetadataText(timeLabel, statusMode, running, status?.type)));
 +    if (statusMode) {
 +      const route = workspaceGrouping.workspacePathPresentation(thread, groupLabels);
 +      const routeLine = document.createElement("span");
@@ -797,25 +856,31 @@
 +      routeLine.title = route.title;
 +      if (route.color) routeLine.style.setProperty("--project-color", route.color);
 +      routeLine.setAttribute("aria-label", route.accessibleName);
-+      meta.append(routeLine);
++      meta.replaceChildren(routeLine, document.createTextNode(` · ${timeLabel}`));
 +    }
-@@ -4832,6 +5095,9 @@
+     const pinLabel = `${pinned ? "Unpin" : "Pin"} conversation: ${threadLabel(thread)}`;
+     pin.setAttribute("aria-label", pinLabel);
+     pin.setAttribute("aria-pressed", String(pinned));
+@@ -4832,6 +5162,10 @@
      pin.title = pinLabel;
      nextNodes.set(thread.id, item);
      ui.threads.append(row);
++    tagsWidget.decorateRow(row, thread.id, state.threadId, tagsBaseHidden);
 +    const subagentPanel = threadSubagentsWidget.panelFor(thread.id);
 +    if (subagentPanel) ui.threads.append(subagentPanel);
 +    }
    }
    for (const [threadId, item] of state.threadNodes) {
      if (!nextNodes.has(threadId)) item.row.remove();
-@@ -4970,8 +5236,15 @@
+@@ -4970,8 +5304,18 @@
    if (!state.ready && !state.threadListHttp) return;
    saveCurrentThreadView();
    saveComposerDraft();
 +  threadNavigationDomain.saveDraftAttachments(state.composerAttachmentDrafts, state.composerKey, state.attachments);
    const selectionId = ++state.selectionId;
    state.threadId = threadId;
++  document.dispatchEvent(new Event("conversation-selection-changed"));
++  if (sidebarIsMobile()) setSidebarOpen(false, false);
 +    contextWidget.select(threadId);
 +    agentStatusToasts.read(threadId);
 +    skillPicker.refresh();
@@ -826,10 +891,11 @@
    state.composerKey = threadComposerKey(threadId, selectionId);
    restoreComposerDraft();
    replaceThreadLocation(threadId);
-@@ -5121,6 +5394,12 @@
+@@ -5121,6 +5464,14 @@
    setSearchOpen(false, false);
    state.selectionId += 1;
    state.threadId = null;
++  if (sidebarIsMobile()) setSidebarOpen(false, false);
 +    contextWidget.select(null);
 +    agentStatusToasts.read(null);
 +    skillPicker.refresh();
@@ -840,7 +906,7 @@
    state.composerKey = threadComposerKey(null, state.selectionId);
    restoreComposerDraft();
    replaceThreadLocation(null);
-@@ -5166,6 +5445,7 @@
+@@ -5166,6 +5517,8 @@
  
  async function submitPrompt(event) {
    event.preventDefault();
@@ -849,7 +915,7 @@
    const draftText = ui.prompt.value;
    const text = draftText.trim();
    const attachments = [...state.attachments];
-@@ -5175,7 +5455,14 @@
+@@ -5175,7 +5528,15 @@
      || state.interruptingTurns.has(selectedTurnId())) return;
    const inputRequest = selectedInputRequest();
    if (inputRequest) {
@@ -866,7 +932,8 @@
      return;
    }
    if (selectedThreadBusy()) {
-@@ -5187,15 +5480,18 @@
+@@ -5185,6 +5546,8 @@
+   }
    const selectionId = state.selectionId;
    const submissionComposerKey = state.composerKey;
 +  const submissionDraftRevision = state.composerDraftRevisions.get(submissionComposerKey) || 0;
@@ -874,13 +941,7 @@
    let targetComposerKey = submissionComposerKey;
    const cwd = currentWorkingFolder();
    const chatSettingOverrides = { ...currentChatSettings() };
-   const chatSettings = effectiveChatSettings(chatSettingOverrides);
-   const turnParams = turnSettingsParams(chatSettings);
-   // Omission uses the server's sticky model, including changes from another
-   // device since this page opened. Only an explicit choice overrides it.
-   if (state.threadId && !chatSettingOverrides.model) delete turnParams.model;
-   if (state.modelsLoaded && chatSettings.model && !modelForSettings(chatSettings)) {
-     notice("This model is unavailable. Open chat settings to refresh models or choose another model.");
+@@ -5198,7 +5561,9 @@
      return;
    }
    let targetThreadId = state.threadId;
@@ -891,7 +952,7 @@
    state.attachments = [];
    renderAttachments();
    notice("");
-@@ -5249,6 +5545,12 @@
+@@ -5249,6 +5614,13 @@
          && state.composerKey === submissionComposerKey
        ) {
          state.threadId = targetThreadId;
@@ -905,8 +966,7 @@
          state.composerKey = targetComposerKey;
          ui.title.textContent = threadLabel(started.thread);
          replaceThreadLocation(targetThreadId);
-@@ -5278,38 +5580,67 @@
-     } else {
+@@ -5278,6 +5650,23 @@
        clearThreadActivity(targetThreadId);
      }
      refreshThreads();
@@ -930,8 +990,7 @@
    } catch (error) {
      if (targetThreadId) {
        setCachedPendingUser(targetThreadId, null);
-       state.submittingThreads.delete(targetThreadId);
-       if (state.activeTurns.get(targetThreadId) === null) {
+@@ -5286,24 +5675,37 @@
          state.activeTurns.delete(targetThreadId);
        }
      }
@@ -977,14 +1036,7 @@
        notice(`Background turn failed: ${error.message}`);
      }
    } finally {
-     state.submittingViews.delete(selectionId);
-     if (targetThreadId) state.submittingThreads.delete(targetThreadId);
-     renderThreads(state.threads);
-     updateControls();
-   }
- }
-
-@@ -5590,9 +5919,9 @@
+@@ -5590,9 +5992,9 @@
    renderInputMessage(request, "agent", `${progress}${inputQuestionText(question)}`);
  }
  
@@ -996,7 +1048,7 @@
    const questions = request.requestParams.questions || [];
    const question = questions[request.inputIndex];
    if (!question) return;
-@@ -5601,16 +5894,19 @@
+@@ -5601,16 +6003,19 @@
    try {
      if (complete) respond(request.requestId, { answers });
    } catch (error) {
@@ -1019,7 +1071,7 @@
  }
  
  function unsupportedRequest(message) {
-@@ -5699,6 +5995,10 @@
+@@ -5699,6 +6104,10 @@
        approvalRequest(message, "file");
        break;
      case "item/tool/requestUserInput":
@@ -1030,7 +1082,7 @@
        userInputRequest(message);
        break;
      default:
-@@ -5706,11 +6006,114 @@
+@@ -5706,9 +6115,165 @@
    }
  }
  
@@ -1042,6 +1094,41 @@
 +const preparedAsyncQuestionDrafts = new Map();
 +
  async function boot() {
++  tagsWidget.configureConversationActions({
++    rpc,
++    refreshThreads: () => refreshThreads(),
++    isActive: (threadId) => {
++      const threads = [
++        ...state.threads,
++        ...[...state.threadCache.values()].map((entry) => entry.thread).filter(Boolean),
++      ];
++      const related = new Set([threadId]);
++      let changed = true;
++      while (changed) {
++        changed = false;
++        for (const thread of threads) {
++          if (thread.parentThreadId && related.has(thread.parentThreadId) && !related.has(thread.id)) {
++            related.add(thread.id);
++            changed = true;
++          }
++        }
++      }
++      return threads.some((thread) => related.has(thread.id)
++        && (state.activeTurns.has(thread.id) || state.submittingThreads.has(thread.id)
++          || state.liveThreadStatuses.get(thread.id)?.type === "active" || thread.status?.type === "active"));
++    },
++    isReady: () => state.ready,
++    validateRemoval: async (threadId) => {
++      if (!state.ready || !threadId) return false;
++      // Lista las dos secciones: la eliminación en cascada también puede alcanzar hijos archivados.
++      const tree = await collectConversationInventory(threadId, (params) => rpc("thread/list", params));
++      if (!state.ready) return false;
++      if (tree.some((thread) => typeof thread?.id !== "string" || !thread.id
++        || !["idle", "active"].includes(thread.status?.type))) return false;
++      return !tree.some((thread) => state.activeTurns.has(thread.id) || state.submittingThreads.has(thread.id)
++        || state.liveThreadStatuses.get(thread.id)?.type === "active" || thread.status?.type === "active");
++    },
++  });
 +  asyncQuestionsWidget = createAsyncQuestionsWidget({
 +    onPrepare: ({ key, context, draft }) => {
 +      if (!state.ready || threadSubagentsWidget.isReadOnly() || state.threadId !== context.threadId
@@ -1104,6 +1191,8 @@
 +    rpc,
 +    getContext: () => ({
 +      threadId: state.threadId,
++      cwd: (cachedThread(state.threadId, false)?.thread || state.threads.find((thread) => thread.id === state.threadId))?.cwd,
++      branch: (cachedThread(state.threadId, false)?.thread || state.threads.find((thread) => thread.id === state.threadId))?.gitInfo?.branch,
 +      isReadOnly: threadSubagentsWidget.isReadOnly(),
 +      isReady: state.ready,
 +    }),
@@ -1157,22 +1246,47 @@
 +  const requestedThreadId = threadNavigationDomain.threadIdFromLocation(
 +    globalThis.location?.pathname || "/", globalThis.location?.search || "",
 +  );
++  const initialView = threadNavigationDomain.initialSessionView({
++    mobile: window.matchMedia("(max-width: 760px)").matches, requestedThreadId,
++  });
++  if (initialView === "sessions") setSidebarOpen(true, false);
++  else if (initialView === "new-thread") beginNewThread();
++  const nextSessionEdge = document.createElement("div");
++  nextSessionEdge.className = "next-session-swipe-edge";
++  nextSessionEdge.setAttribute("aria-hidden", "true");
++  ui.chat.append(nextSessionEdge);
++  threadNavigationDomain.mountNextSessionSwipe({
++    edge: nextSessionEdge, win: window,
++    getEnabled: () => sidebarIsMobile() && !state.sidebarOpen && !state.searchOpen && state.ready && !document.querySelector("dialog[open]"),
++    getCurrent: () => state.threadId,
++    getEntries: () => state.threads.filter((thread) => !tagsWidget.isFiltered(thread.id, state.threadId)).map((thread) => {
++      const status = state.liveThreadStatuses.get(thread.id) || thread.status;
++      const pending = threadHasPendingQuestions(thread);
++      const active = status?.type === "active" || state.activeTurns.has(thread.id) || state.submittingThreads.has(thread.id);
++      const unread = agentStatusToasts.isUnread(thread.id);
++      const lastTurnStatus = unloadedTurnResolver.get(thread, status);
++      return { id: thread.id, key: threadStatusDomain.threadStatusInfo(status, { pending, active, unread, lastTurnStatus }).key };
++    }),
++    onNavigate: (threadId) => openThread(threadId),
++    onError: (error) => notice(`No se pudo abrir la siguiente sesión: ${error?.message || "error"}`),
++  });
++  threadStatusDomain.scheduleThreadListRefresh(() => {
++    for (const meta of ui.threads.querySelectorAll(".thread-meta[data-activity-timestamp]")) {
++      const timestamp = Number(meta.dataset.activityTimestamp);
++      const date = timestamp > 0 ? new Date(timestamp * 1000) : null;
++      const label = threadStatusDomain.formatThreadListTime(date, new Date(), navigator.language);
++      meta.title = date ? date.toLocaleString() : "Fecha no disponible";
++      if (meta.dataset.statusMode === "true" && meta.querySelector(".thread-workspace-path")) {
++        if (meta.lastChild?.nodeType === Node.TEXT_NODE) meta.lastChild.textContent = ` · ${label}`;
++      } else meta.textContent = workspaceGrouping.threadMetadataText(
++        label, meta.dataset.statusMode === "true", meta.dataset.running === "true", meta.dataset.status,
++      );
++    }
++  });
    if (requestedThreadId) {
-+    replaceThreadLocation(requestedThreadId);
      state.threadId = requestedThreadId;
-+    contextWidget.select(requestedThreadId);
-+    agentStatusToasts.read(requestedThreadId);
-+    skillPicker.refresh();
-+    queueWidget?.select(requestedThreadId);
-+    threadTitleWidget.select(requestedThreadId, threadTitleDomain.threadDisplayTitle(cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId)));
-+    threadSubagentsWidget.select(requestedThreadId, cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId));
-+    threadTitleWidget.contextChanged();
      state.composerKey = threadComposerKey(requestedThreadId);
-     restoreComposerDraft();
-   }
-@@ -5748,11 +6160,10 @@
- function promptKeydown(event) {
-   if (navigatePromptHistory(event)) {
+@@ -5747,7 +6293,7 @@
      event.preventDefault();
      return;
    }
@@ -1181,8 +1295,7 @@
    event.preventDefault();
    ui.composer.requestSubmit();
  }
-
-@@ -5901,11 +6304,10 @@
+@@ -5901,11 +6447,10 @@
    globalThis.CodexTheme?.subscribe(renderThemeControl);
    ui.preferencesToggle.addEventListener("click", () => setPreferencesOpen(true));
    ui.preferencesClose.addEventListener("click", () => setPreferencesOpen(false));
@@ -1198,10 +1311,12 @@
    ui.preferencesDialog.addEventListener("close", () => {
      if (ui.preferencesToggle.getAttribute("aria-expanded") === "true") {
        ui.preferencesToggle.setAttribute("aria-expanded", "false");
-@@ -6015,5 +6319,7 @@
+@@ -6014,6 +6559,8 @@
+   setSettingsOpen(false, false);
    ui.fileInput.addEventListener("change", () => uploadFiles(ui.fileInput.files));
    ui.prompt.addEventListener("input", handlePromptInput);
 +  ui.prompt.addEventListener("compositionstart", () => { state.promptComposing = true; });
 +  ui.prompt.addEventListener("compositionend", () => { state.promptComposing = false; });
    ui.prompt.addEventListener("keydown", promptKeydown);
    ui.prompt.addEventListener("paste", (event) => {
+     const files = [...(event.clipboardData?.files || [])];

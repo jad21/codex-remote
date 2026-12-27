@@ -47,7 +47,7 @@ func TestComposerSubmissionAssetIsServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, err := New(config.Settings{
-		StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"),
+		StaticDir:      filepath.Join(root, "vendor/sjtrny-codex-web/static"),
 		CustomAssetDir: filepath.Join(root, "src/codex-web"),
 	})
 	if err != nil {
@@ -58,6 +58,27 @@ func TestComposerSubmissionAssetIsServed(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if response.Code != 200 || !strings.Contains(response.Body.String(), "shouldClearConfirmedComposerText") {
 		t.Fatalf("composer submission asset missing or stale: status=%d", response.Code)
+	}
+}
+
+// Objetivo: servir y cargar el acceso directo del menú sin depender de archivos generados.
+// Flujo: index adaptado referencia el recurso → GET devuelve el widget esperado.
+func TestComposerOptionsAssetIsServed(t *testing.T) {
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(handler.index, "/codex-web/composer/options.js") {
+		t.Fatal("options script missing from index")
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest("GET", "/codex-web/composer/options.js", nil))
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "answer-options-shortcut") {
+		t.Fatalf("options asset missing: status=%d", response.Code)
 	}
 }
 

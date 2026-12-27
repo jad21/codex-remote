@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { workspacePathPresentation, workspaceLabels } = require('../../src/codex-web/grouping.cjs');
 
+test('en Estados el metadato no repite el estado y en Carpetas lo conserva', () => {
+  // Objetivo: dejar espacio al proyecto sin perder el estado en la vista por carpetas.
+  // ```mermaid
+  // flowchart LR
+  //   M[vista] -->|Estado| F[fecha]
+  //   M -->|Carpetas| E[fecha y estado]
+  // ```
+  const { threadMetadataText } = require('../../src/codex-web/grouping.cjs');
+  assert.equal(threadMetadataText('ayer', true, true, 'active'), 'ayer');
+  assert.equal(threadMetadataText('ayer', false, true, 'idle'), 'ayer · active');
+  assert.equal(threadMetadataText('ayer', false, false, 'idle'), 'ayer · idle');
+});
+
 test('status metadata shows the project name and preserves the full accessible route', () => {
   // Objetivo: reducir el texto visible sin perder la ruta para distinguir proyectos homónimos.
   // ```mermaid

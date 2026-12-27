@@ -77,4 +77,20 @@ func (h *Hub) PublishPins(snapshot models.PinSnapshot) {
 	}
 }
 
+// PublishTags sends only a fully committed, revisioned tag snapshot to connected clients.
+func (h *Hub) PublishTags(snapshot models.TagsSnapshot) {
+	value := map[string]any{"method": "codex-web/tags/updated", "params": snapshot}
+	h.mu.RLock()
+	clients := make([]*BrowserConn, 0, len(h.clients))
+	for client := range h.clients {
+		clients = append(clients, client)
+	}
+	h.mu.RUnlock()
+	for _, client := range clients {
+		_ = client.WriteControl(gorilla.PingMessage, nil, time.Now().Add(time.Second))
+		_ = client.WriteJSON(value)
+	}
+}
+
 var _ models.PinBroadcaster = (*Hub)(nil)
+var _ models.TagBroadcaster = (*Hub)(nil)

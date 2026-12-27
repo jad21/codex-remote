@@ -120,6 +120,57 @@ function restoreDraftAttachments(drafts, key) {
 }
 
 // Conserva enlaces antiguos y evita interpretar rutas ajenas como conversaciones.
+function initialSessionView({ mobile = false, requestedThreadId = null } = {}) {
+  if (typeof requestedThreadId === 'string' && requestedThreadId.trim()) return 'thread';
+  return mobile ? 'sessions' : 'new-thread';
+}
+
+// Da prioridad a resultados listos y recorre activos sin volver al hilo actual.
+function nextAvailableThread(entries, currentId) {
+  if (!Array.isArray(entries) || !entries.length) return null;
+  const currentIndex = entries.findIndex((entry) => entry?.id === currentId);
+  const ordered = currentIndex < 0 ? entries : [...entries.slice(currentIndex + 1), ...entries.slice(0, currentIndex + 1)];
+  for (const key of ['ready', 'active']) {
+    const target = ordered.find((entry) => entry?.key === key && typeof entry.id === 'string' && entry.id && entry.id !== currentId);
+    if (target) return target.id;
+  }
+  return null;
+}
+
+// Un gesto válido sale del borde derecho y avanza horizontalmente hacia el interior.
+function isNextSessionSwipe({ width, startX, startY, endX, endY } = {}) {
+  if (![width, startX, startY, endX, endY].every(Number.isFinite) || width <= 0) return false;
+  const horizontal = startX - endX;
+  return startX >= width - 24 && startX <= width && horizontal >= 48 && horizontal >= Math.abs(endY - startY) * 1.5;
+}
+
+// Mantiene scroll vertical y solo navega al completar un gesto de borde válido.
+function mountNextSessionSwipe({ edge, win, getEnabled, getEntries, getCurrent, onNavigate, onError = () => {} }) {
+  let gesture = null;
+  let navigating = false;
+  edge.addEventListener('pointerdown', (event) => {
+    if (!getEnabled() || navigating || event.isPrimary === false || event.pointerType !== 'touch' || event.button !== 0) return;
+    gesture = { id: event.pointerId, width: win.innerWidth, startX: event.clientX, startY: event.clientY };
+    try { edge.setPointerCapture(event.pointerId); } catch (_) { /* El navegador puede no admitir captura táctil. */ }
+  });
+  edge.addEventListener('pointermove', (event) => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const dx = gesture.startX - event.clientX;
+    if (dx > 10 && dx > Math.abs(event.clientY - gesture.startY) * 1.5) event.preventDefault();
+  });
+  edge.addEventListener('pointercancel', () => { gesture = null; });
+  edge.addEventListener('pointerup', (event) => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const valid = isNextSessionSwipe({ ...gesture, endX: event.clientX, endY: event.clientY });
+    gesture = null;
+    if (!valid || !getEnabled() || navigating) return;
+    const target = nextAvailableThread(getEntries(), getCurrent());
+    if (!target) return;
+    navigating = true;
+    Promise.resolve().then(() => onNavigate(target)).catch(onError).finally(() => { navigating = false; });
+  });
+}
+
 function threadIdFromLocation(pathname = '/', search = '') {
   try {
     const match = /^\/thread\/([^/]+)$/.exec(pathname);
@@ -139,6 +190,10 @@ function threadPath(threadId) {
 }
 
 const threadNavigationDomain = {
+  nextAvailableThread,
+  isNextSessionSwipe,
+  mountNextSessionSwipe,
+  initialSessionView,
   threadIdFromLocation,
   threadPath,
   createSubagentNavigation,

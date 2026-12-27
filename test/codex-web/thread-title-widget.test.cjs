@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const domain = require('../../src/codex-web/threads/title.cjs');
+const workspaceGrouping = require('../../src/codex-web/grouping.cjs');
 
 class Element {
   constructor(tag='div') { this.tagName=tag.toUpperCase(); this.children=[]; this.attributes={}; this.listeners={}; this.classNames=new Set(); this.classList={
@@ -22,14 +23,36 @@ class Element {
 function setup({rpc=async()=>({}),context={threadId:'main',isReadOnly:false,isReady:true},onReadError=()=>{}}={}) {
   const title=new Element('button'); title.parentElement=new Element('header');
   const timers=new Map();let timerId=0;
-  const document={title:'',getElementById:id=>id==='thread-title'?title:null,createElement:tag=>new Element(tag)};
-  const sandbox={document,threadTitleDomain:domain,threadSubagentsWidget:{updateName(){}},agentStatusToasts:{rename(){}},
+  const composer=new Element('form');
+  const document={title:'',getElementById:id=>id==='thread-title'?title:id==='composer'?composer:null,createElement:tag=>new Element(tag)};
+  const sandbox={document,threadTitleDomain:domain,workspaceGrouping,threadSubagentsWidget:{updateName(){}},agentStatusToasts:{rename(){}},
     MutationObserver:class{observe(){}},setTimeout(fn){const id=++timerId;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
     Math,Promise};
   vm.runInNewContext(fs.readFileSync(require.resolve('../../src/codex-web/threads/title-widget.js'),'utf8')+'\nthis.widget=threadTitleWidget;',sandbox);
   sandbox.widget.configure({rpc,getContext:()=>context,onReadError});
-  return {widget:sandbox.widget,title,host:title.parentElement,timers,fireTimers(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};
+  return {widget:sandbox.widget,title,host:title.parentElement,composer,timers,fireTimers(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};
 }
+
+test('muestra proyecto abreviado del hilo seleccionado y no reutiliza rutas de otro hilo', () => {
+  // Objetivo: conservar solo las dos carpetas visibles y mantener la ruta completa accesible.
+  // ```mermaid
+  // flowchart LR
+  //   S[selección] --> P[carpeta padre y actual]
+  //   C[cambio de hilo] --> H[sin ruta hasta recibir datos]
+  // ```
+  const context={threadId:'main',isReadOnly:false,isReady:true,cwd:'/home/jad21/proyectos/remoto',branch:'master'};
+  const state=setup({context});
+  state.widget.select('main','Título');
+  const project=state.composer.children.find(node=>node.className==='thread-project-path');
+  assert.equal(project.textContent,'proyectos/remoto · rama inicial: master');
+  assert.equal(project.title,context.cwd);
+  state.widget.contextChanged({id:'main',cwd:'/home/equipo/otro',gitInfo:{branch:'desarrollo'}});
+  assert.equal(project.textContent,'equipo/otro · rama inicial: desarrollo');
+  context.threadId='other';context.cwd='';context.branch='';state.widget.select('other','Otra');
+  assert.equal(project.hidden,true);
+  state.widget.contextChanged({id:'main',cwd:'/home/stale/incorrecto'});
+  assert.equal(project.hidden,true);
+});
 
 test('short activation expands title while double click opens editor and saves one scoped request', async()=>{
   // Objetivo: separar la activación única del doble clic y confirmar el RPC sin modificar otros hilos.

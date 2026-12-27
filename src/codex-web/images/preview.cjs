@@ -4,6 +4,15 @@ function hostImageUrl(path) {
   return `/api/host-images?${new URLSearchParams({ path })}`;
 }
 
+// Presenta únicamente imágenes rasterizadas inline y evita exponer sus bytes como texto.
+function inlineImageSource(value) {
+  return typeof value === 'string' && /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i.test(value) ? value : null;
+}
+
+function imageContentLabel(value) {
+  return typeof value === 'string' && /^data:/i.test(value) ? '[Imagen adjunta]' : `[Image: ${value || 'remote image'}]`;
+}
+
 function attachImagePreview(link, image, attachment, open) {
   let triedHost = false;
   image.addEventListener('error', () => {
@@ -38,5 +47,5 @@ function openImagePreview(src, name) {
   dialog.showModal(); close.focus();
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { hostImageUrl, attachImagePreview };
-if (typeof globalThis !== 'undefined') globalThis.CodexImagePreview = { attachImagePreview, openImagePreview };
+if (typeof module !== 'undefined' && module.exports) module.exports = { hostImageUrl, attachImagePreview, inlineImageSource, imageContentLabel };
+if (typeof globalThis !== 'undefined') globalThis.CodexImagePreview = { attachImagePreview, openImagePreview, inlineImageSource, imageContentLabel };

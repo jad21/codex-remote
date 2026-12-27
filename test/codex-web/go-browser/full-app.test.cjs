@@ -68,13 +68,13 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     qrPage.on('console', (message) => { if (message.type() === 'error') qrConsoleErrors.push(message.text()); });
     qrPage.on('response', (response) => { if (response.status() >= 400) qrFailedResponses.push(`${response.status()} ${response.url()}`); });
     await qrPage.goto(`${base}/#code=000042`, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await qrPage.waitForSelector('#prompt', { timeout: 15000 });
+    await qrPage.waitForSelector('#prompt', { state: 'attached', timeout: 15000 });
     assert.equal(new URL(qrPage.url()).hash, '', `QR code fragment is removed at ${width}px`);
     assert.equal(await qrPage.locator('#access-form').count(), 0, `QR session authorizes automatically at ${width}px`);
     const remembered = (await qrContext.cookies()).find((cookie) => cookie.name === 'codex_web_session');
     assert.ok(remembered?.httpOnly && remembered.expires > Date.now() / 1000, `HTTP-only session cookie is issued at ${width}px`);
     await qrPage.reload({ waitUntil: 'domcontentloaded' });
-    await qrPage.waitForSelector('#prompt', { timeout: 15000 });
+    await qrPage.waitForSelector('#prompt', { state: 'attached', timeout: 15000 });
     assert.equal(await qrPage.locator('#access-form').count(), 0, `remembered QR session survives navigation at ${width}px`);
     // El cierre de sesión está en el menú lateral; en móvil debe abrirse antes de usarlo.
     if (width <= 760) {
@@ -109,6 +109,14 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`); });
+    await page.addInitScript(() => {
+      const originalSetInterval = window.setInterval.bind(window);
+      window.__codexCapturedIntervals = [];
+      window.setInterval = (callback, delay, ...args) => {
+        if (delay === 60000) window.__codexCapturedIntervals.push(callback);
+        return originalSetInterval(callback, delay, ...args);
+      };
+    });
     const socketDiagnostics = [];
     let resolveSocketReady;
     const socketReady = new Promise((resolve) => { resolveSocketReady = resolve; });
@@ -133,18 +141,86 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
       socket.on('close', () => socketDiagnostics.push('closed'));
     });
     await page.goto(`${base}/#code=000042`, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.locator('#prompt').waitFor({ state: 'visible' });
-    if (width <= 760) await page.locator('#menu').click();
+    if (width <= 760) {
+      await page.waitForFunction(() => document.querySelector('.shell')?.classList.contains('sessions-page'));
+      assert.equal(await page.locator('.chat').isVisible(), false, 'mobile starts with sessions as a page');
+    } else {
+      await page.locator('.chat').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('.chat').isVisible(), true, 'desktop keeps the new conversation beside sessions');
+    }
     const threadLink = page.locator('#threads a').filter({ hasText: 'Browser fixture' });
     await threadLink.waitFor({ state: 'visible', timeout: 15000 });
+    // Objetivo: imágenes devueltas por el daemon no muestran su carga Base64 como texto.
+    const inlineImage = await page.evaluate(() => {
+      const data = 'data:image/png;base64,aGVsbG8=';
+      const content = [{ type: 'text', text: 'Revisa' }, { type: 'image', url: data }];
+      const presentation = userMessagePresentation(content);
+      return { text: presentation.text, attachmentCount: presentation.attachments.length,
+        previewMatches: attachmentPreviewUrl(presentation.attachments[0]) === data,
+        summary: inputText(content) };
+    });
+    assert.deepEqual(inlineImage, { text: 'Revisa', attachmentCount: 1, previewMatches: true, summary: 'Revisa\n[Imagen adjunta]' });
+    const timedMeta = await page.evaluate(() => {
+      const meta = document.querySelector('#threads .thread-meta');
+      if (!meta) return { found: false, callbacks: window.__codexCapturedIntervals.length };
+      const originalTimestamp = meta.dataset.activityTimestamp;
+      const originalLabel = meta.textContent;
+      meta.dataset.activityTimestamp = String((Date.now() - 15000) / 1000);
+      window.__codexCapturedIntervals.at(-1)?.();
+      const refreshedLabel = meta.textContent;
+      meta.dataset.activityTimestamp = originalTimestamp;
+      window.__codexCapturedIntervals.at(-1)?.();
+      return { found: true, callbacks: window.__codexCapturedIntervals.length, originalLabel, refreshedLabel };
+    });
+    assert.equal(timedMeta.found, true, `session metadata is marked for time refresh at ${width}px`);
+    assert.ok(timedMeta.callbacks > 0, `time refresh interval is connected at ${width}px`);
+    assert.notEqual(timedMeta.refreshedLabel, timedMeta.originalLabel, `periodic callback refreshes real session metadata at ${width}px`);
+    // Objetivo: reproducir en la app Go real que activar/cambiar/limpiar un filtro actualice `hidden`.
+    // Criterio: al filtrar desaparece la otra sesión y al limpiar reaparece sin alterar el estado de carpeta.
+    const firstTagRow = page.locator('.thread-row[data-thread-id="thread-fixture"]');
+    const secondTagRow = page.locator('.thread-row[data-thread-id="thread-other-fixture"]');
+    await firstTagRow.locator('.thread-row-actions-trigger').click();
+    await firstTagRow.getByRole('button', { name: 'Tags de la conversación Browser fixture' }).click();
+    const tagDialog = page.getByRole('dialog', { name: 'Tags de la conversación' });
+    await tagDialog.getByRole('textbox', { name: 'Nombre del tag' }).fill('Trabajo');
+    await tagDialog.getByRole('button', { name: 'Crear y asignar' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-fixture"] .conversation-tag')?.textContent === 'Trabajo');
+    await tagDialog.getByRole('button', { name: 'Cerrar' }).click();
+    const tagFilter = page.locator('.tag-filter');
+    await tagFilter.locator('summary').click();
+    const tagCheckbox = tagFilter.locator('label').filter({ hasText: 'Trabajo' }).getByRole('checkbox');
+    await tagCheckbox.check();
+    await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-other-fixture"]')?.hidden === true);
+    await tagFilter.getByRole('button', { name: 'Limpiar filtro' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-other-fixture"]')?.hidden === false);
+    assert.equal(await secondTagRow.isVisible(), true, `clearing a tag filter restores other conversations at ${width}px`);
+    await tagFilter.locator('summary').click();
     const appStateBeforeOpen = await page.evaluate(() => eval('({ready: state.ready, threadId: state.threadId, chunk: state.historyChunkBytes, connected: state.connectionStatus, notice: document.querySelector("#notice")?.textContent})'));
     await threadLink.click();
     await page.waitForURL('**/thread/thread-fixture', { timeout: 10000 });
+    await page.locator('#prompt').waitFor({ state: 'visible' });
     const appStateAfterOpen = await page.evaluate(() => eval('({ready: state.ready, threadId: state.threadId, chunk: state.historyChunkBytes, connected: state.connectionStatus, notice: document.querySelector("#notice")?.textContent})'));
     try {
       await page.locator('#messages').getByText('fixture-history', { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
     } catch (error) {
       throw new Error(`${error.message}; before=${JSON.stringify(appStateBeforeOpen)}; after=${JSON.stringify(appStateAfterOpen)}; messages=${await page.locator('#messages').innerText()}; pageErrors=${pageErrors.join(' | ')}; consoleErrors=${consoleErrors.join(' | ')}; failedResponses=${failedResponses.join(' | ')}; sockets=${socketDiagnostics.join(' | ')}`);
+    }
+    if (width <= 760) {
+      // Objetivo: el borde derecho navega a un resultado listo sin perder el borrador del hilo anterior.
+      await page.locator('#prompt').fill('borrador del gesto');
+      await page.evaluate(() => {
+        agentStatusToasts.completed('thread-other-fixture', 'synthetic-ready-turn', 'completed', 'Other workspace fixture', false);
+        renderThreads(state.threads);
+        const edge = document.querySelector('.next-session-swipe-edge');
+        for (const [type, x, y] of [['pointerdown',innerWidth-5,200],['pointermove',innerWidth-95,205],['pointerup',innerWidth-95,205]]) {
+          edge.dispatchEvent(new PointerEvent(type, { pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true }));
+        }
+      });
+      await page.waitForURL('**/thread/thread-other-fixture');
+      await page.evaluate(() => openThread('thread-fixture'));
+      await page.waitForURL('**/thread/thread-fixture');
+      assert.equal(await page.locator('#prompt').inputValue(), 'borrador del gesto');
+      await page.locator('#prompt').fill('');
     }
     const question = page.locator('#pending-questions-list .pending-question').filter({ hasText: 'Fixture question' }).first();
     try { await question.waitFor({ state: 'visible', timeout: 15000 }); }
@@ -272,9 +348,35 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await page.getByRole('button', { name: 'Estado', exact: true }).click();
     await page.locator('.status-group-heading').first().waitFor({ state: 'visible' });
     assert.equal(await page.locator('.workspace-group-header').count(), 0, `status view has no project subgroups at ${width}px`);
-    assert.deepEqual(await page.locator('.thread-workspace-path').allTextContents(), ['workspace', 'workspace-other/deep'], `project names and parents appear as secondary metadata at ${width}px`);
+    // Objetivo: conservar no cargadas históricas y reclasificar solo tras ver una sesión cargada en esta pestaña.
+    await page.waitForFunction(() => {
+      const row = document.querySelector('[data-thread-id="thread-unloaded-fixture"]');
+      if (!row) return false;
+      let node = row.previousElementSibling;
+      while (node && !node.classList.contains('status-group-heading')) node = node.previousElementSibling;
+      return node?.classList.contains('status-not-loaded');
+    });
+    await page.evaluate(() => {
+      state.liveThreadStatuses.set('thread-unloaded-fixture', {type:'idle'});
+      renderThreads(state.threads);
+      state.liveThreadStatuses.set('thread-unloaded-fixture', {type:'notLoaded'});
+      renderThreads(state.threads);
+    });
+    await page.waitForFunction(() => {
+      const row = document.querySelector('[data-thread-id="thread-unloaded-fixture"]');
+      if (!row || row.hidden) return false;
+      let node = row.previousElementSibling;
+      while (node && !node.classList.contains('status-group-heading')) node = node.previousElementSibling;
+      return node?.classList.contains('status-idle');
+    });
+    assert.deepEqual(await page.locator('.thread-workspace-path').allTextContents(), ['workspace', 'workspace-other/deep', 'workspace-extra/proj'], `project names and parents appear as secondary metadata at ${width}px`);
     assert.ok(await page.locator('.thread-workspace-path').first().evaluate(node => node.style.getPropertyValue('--project-color')), 'project color is present');
-    assert.deepEqual(await page.locator('.thread-workspace-path').evaluateAll(nodes => nodes.map(node => node.title)), ['/workspace', '/workspace-other/deep'], 'full paths remain available');
+    assert.deepEqual(await page.locator('.thread-workspace-path').evaluateAll(nodes => nodes.map(node => node.title)), ['/workspace', '/workspace-other/deep', '/workspace-extra/proj'], 'full paths remain available');
+    // Objetivo: en Estados el proyecto comparte la línea de fecha sin repetir el estado del grupo.
+    const metadata = await page.locator('.thread-workspace-path').evaluateAll(nodes => nodes.map(node => ({
+      text: node.parentElement.textContent, display: getComputedStyle(node).display,
+    })));
+    assert.ok(metadata.every(item => !/\b(active|idle|unknown)\b/.test(item.text) && item.display === 'inline'), `status is not repeated beside the project at ${width}px`);
     await page.reload({ waitUntil: 'domcontentloaded' });
     if (width <= 760) await page.locator('#menu').click();
     await page.getByRole('button', { name: 'Estado', exact: true }).waitFor({ state: 'visible' });

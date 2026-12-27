@@ -220,6 +220,9 @@ const state = {
   newThreadSettings: emptyChatSettings(),
   settingsOpen: false,
   composerDrafts: new Map(),
+  composerDraftRevisions: new Map(),
+  pendingComposerSubmissions: new Map(),
+  promptComposing: false,
   composerKey: "new:0",
   promptHistoryByThread: new Map(),
   promptHistoryIndexesByThread: new Map(),
@@ -1204,6 +1207,7 @@ function cacheThreadSnapshot(thread) {
 
 function mergeThreadSnapshot(thread) {
   if (thread?.id === state.threadId) threadSubagentsWidget.select(thread.id, thread);
+  if (thread?.id === state.threadId) threadTitleWidget.contextChanged();
   if (!thread?.id) return null;
   rememberChatModel(thread.id, thread.model);
   const previous = state.threadCache.get(thread.id);
@@ -1286,6 +1290,9 @@ function resetPromptHistoryNavigation() {
 }
 
 function saveComposerDraft(key = state.composerKey) {
+  const pending = state.pendingComposerSubmissions.get(key);
+  if (!ui.prompt.value && pending && state.composerDrafts.get(key) === pending.sentText
+      && state.composerDraftRevisions.get(key) === pending.sentRevision) return;
   threadNavigationDomain.saveDraftText(state.composerDrafts, key, ui.prompt.value);
 }
 
@@ -1300,19 +1307,32 @@ function restoreComposerDraft(key = state.composerKey) {
 
 function clearComposerDraft(key = state.composerKey) {
   state.composerDrafts.delete(key);
+  state.pendingComposerSubmissions.delete(key);
+  state.composerDraftRevisions.set(key, (state.composerDraftRevisions.get(key) || 0) + 1);
   if (key === state.composerKey) ui.prompt.value = "";
   resetPromptHistoryNavigation();
   updateComposerAction();
 }
 
 function moveComposerDraft(fromKey, toKey) {
-  if (fromKey === toKey || !state.composerDrafts.has(fromKey)) return;
-  state.composerDrafts.set(toKey, state.composerDrafts.get(fromKey));
-  state.composerDrafts.delete(fromKey);
+  if (fromKey === toKey) return;
+  if (state.composerDrafts.has(fromKey)) {
+    state.composerDrafts.set(toKey, state.composerDrafts.get(fromKey));
+    state.composerDrafts.delete(fromKey);
+  }
+  if (state.composerDraftRevisions.has(fromKey)) {
+    state.composerDraftRevisions.set(toKey, state.composerDraftRevisions.get(fromKey));
+    state.composerDraftRevisions.delete(fromKey);
+  }
+  if (state.pendingComposerSubmissions.has(fromKey)) {
+    state.pendingComposerSubmissions.set(toKey, state.pendingComposerSubmissions.get(fromKey));
+    state.pendingComposerSubmissions.delete(fromKey);
+  }
 }
 
 function handlePromptInput() {
   resetPromptHistoryNavigation();
+  state.composerDraftRevisions.set(state.composerKey, (state.composerDraftRevisions.get(state.composerKey) || 0) + 1);
   saveComposerDraft();
   updateComposerAction();
   if (state.followPresent) jumpToPresent();
@@ -1948,6 +1968,7 @@ async function refreshChatSettingsCatalog(request) {
     if (models.status === "fulfilled") {
       state.models = models.value;
       state.modelsLoaded = true;
+      threadSubagentsWidget.modelsChanged();
       ui.modelCatalogStatus.textContent = `${state.models.length} models available. Speed and reasoning options depend on the model.`;
     } else {
       ui.modelCatalogStatus.textContent = `Could not refresh models: ${models.reason.message}. Previous choices are unchanged.`;
@@ -3116,7 +3137,7 @@ function send(message) {
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
     throw new Error("Codex connection is not open");
   }
-  state.ws.send(JSON.stringify(message));
+  state.ws.send(CodexWebProtocolClient.encodeRPC(message));
 }
 
 function rpc(method, params = {}, timeoutMs = 60000, auditSource = "") {
@@ -3162,7 +3183,8 @@ async function connect() {
   updateControls();
 
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(`${scheme}//${location.host}/ws`);
+  const socket = new WebSocket(`${scheme}//${location.host}/ws`, "codexweb.protobuf.v1");
+  socket.binaryType = "arraybuffer";
   state.ws = socket;
 
   socket.addEventListener("open", async () => {
@@ -3181,6 +3203,7 @@ async function connect() {
       setStatus("connected", "online");
       queueWidget?.connectionChanged(true);
       threadSubagentsWidget.connectionChanged();
+      threadTitleWidget.contextChanged();
       accountControls?.connectionChanged(true);
       notice("");
       updateControls();
@@ -3204,7 +3227,7 @@ async function connect() {
 
   socket.addEventListener("message", (event) => {
     try {
-      handleMessage(JSON.parse(event.data));
+      handleMessage(CodexWebProtocolClient.decodeRPC(event.data));
     } catch (error) {
       notice(`Bad server message: ${error.message}`);
     }
@@ -3214,6 +3237,7 @@ async function connect() {
     if (state.ws !== socket) return;
     state.ready = false;
     queueWidget?.connectionChanged(false);
+    threadTitleWidget.contextChanged();
     agentStatusToasts.resetBaseline();
     accountControls?.connectionChanged(false);
     window.clearTimeout(state.usageRefreshTimer);
@@ -4205,6 +4229,7 @@ function promptCaretIsOnFirstLine() {
 
 function showPromptHistoryValue(value) {
   ui.prompt.value = value;
+  state.composerDraftRevisions.set(state.composerKey, (state.composerDraftRevisions.get(state.composerKey) || 0) + 1);
   saveComposerDraft();
   updateComposerAction();
   ui.prompt.setSelectionRange?.(value.length, value.length);
@@ -4969,17 +4994,17 @@ function renderThreads(threads, reconcileActivity = false) {
     return { kind: "workspace", path: group.path, threads: group.threads,
       displayThreads: [...available, ...notLoaded], notLoadedCount: notLoaded.length };
   };
+  const statusMode = threadStatusWidget.viewMode() === "status";
   const viewEntries = [];
-  if (threadStatusWidget.viewMode() === "status") {
+  if (statusMode) {
     const statusGroups = threadStatusDomain.groupThreadsByStatus(sortedThreads.map((thread) => {
       const current = stateForThread(thread);
       return { thread, status: current.status, active: current.active, pending: current.pending };
     }));
     for (const statusGroup of statusGroups) {
-      viewEntries.push({ kind: "status", ...statusGroup });
-      for (const group of workspaceGrouping.groupByWorkspace(statusGroup.threads)) {
-        viewEntries.push(createWorkspaceEntry(group));
-      }
+      const statusPath = `status:${statusGroup.key}`;
+      viewEntries.push({ kind: "status", path: statusPath, ...statusGroup });
+      viewEntries.push(createWorkspaceEntry({ path: statusPath, threads: statusGroup.threads }));
     }
   } else {
     for (const group of workspaceGroups) viewEntries.push(createWorkspaceEntry(group));
@@ -4992,13 +5017,28 @@ function renderThreads(threads, reconcileActivity = false) {
       statusHeading.setAttribute("role", "heading");
       statusHeading.setAttribute("aria-level", "3");
       statusHeading.textContent = `${entry.label} · ${entry.threads.length}`;
+      const notLoadedCount = entry.threads.filter(shouldHideNotLoaded).length;
+      const notLoadedToggle = document.createElement("button");
+      notLoadedToggle.type = "button";
+      notLoadedToggle.className = "workspace-unloaded-toggle";
+      notLoadedToggle.textContent = "⋯";
+      notLoadedToggle.disabled = notLoadedCount === 0;
+      notLoadedToggle.setAttribute("aria-expanded", String(notLoadedCount > 0 && notLoadedVisibility.isExpanded(entry.path)));
+      notLoadedToggle.setAttribute("aria-label", notLoadedCount
+        ? `${notLoadedVisibility.isExpanded(entry.path) ? "Ocultar" : "Mostrar"} ${notLoadedCount} conversaciones no cargadas en estado ${entry.label}`
+        : `No hay conversaciones no cargadas en estado ${entry.label}`);
+      notLoadedToggle.addEventListener("click", () => {
+        notLoadedVisibility.toggle(entry.path);
+        renderThreads(state.threads);
+      });
+      statusHeading.append(notLoadedToggle);
       ui.threads.append(statusHeading);
-      currentWorkspace = null;
+      currentWorkspace = entry.path;
       continue;
     }
     const group = entry;
     const path = group.path;
-    if (path !== currentWorkspace) {
+    if (!statusMode && path !== currentWorkspace) {
       const header = document.createElement("div");
       header.className = "workspace-group-header";
       const heading = document.createElement("button");
@@ -5060,7 +5100,7 @@ function renderThreads(threads, reconcileActivity = false) {
     const threadPending = pendingQuestions.has(thread.id);
     const threadUnread = agentStatusToasts.isUnread(thread.id);
     const mustRemainVisible = thread.id === state.threadId || threadActive || threadPending || threadUnread;
-    row.hidden = workspaceVisibility.isCollapsed(path)
+    row.hidden = (!statusMode && workspaceVisibility.isCollapsed(path))
       || (!mustRemainVisible && shouldHideNotLoaded(thread) && !notLoadedVisibility.isExpanded(path));
     let unread = link.querySelector(".thread-unread-badge");
     if (!unread) {
@@ -5085,7 +5125,16 @@ function renderThreads(threads, reconcileActivity = false) {
     const timestamp = activityTimestamp
       ? new Date(activityTimestamp * 1000).toLocaleString()
       : "Unknown time";
-    meta.textContent = `${timestamp} · ${running ? "active" : (status?.type || "unknown")}`;
+    meta.replaceChildren(document.createTextNode(`${timestamp} · ${running ? "active" : (status?.type || "unknown")}`));
+    if (statusMode) {
+      const route = workspaceGrouping.workspacePathPresentation(thread);
+      const routeLine = document.createElement("span");
+      routeLine.className = `thread-workspace-path${route.available ? "" : " unavailable"}`;
+      routeLine.textContent = route.text;
+      routeLine.title = route.title;
+      routeLine.setAttribute("aria-label", route.accessibleName);
+      meta.append(routeLine);
+    }
     const pinLabel = `${pinned ? "Unpin" : "Pin"} conversation: ${threadLabel(thread)}`;
     pin.setAttribute("aria-label", pinLabel);
     pin.setAttribute("aria-pressed", String(pinned));
@@ -5245,6 +5294,7 @@ async function openThread(threadId, showErrors = true) {
     queueWidget?.select(threadId);
     threadTitleWidget.select(threadId, threadTitleDomain.threadDisplayTitle(cachedThread(threadId, false)?.thread || state.threads.find((thread) => thread.id === threadId)));
     threadSubagentsWidget.select(threadId, cachedThread(threadId, false)?.thread || state.threads.find((thread) => thread.id === threadId));
+    threadTitleWidget.contextChanged();
   state.composerKey = threadComposerKey(threadId, selectionId);
   restoreComposerDraft();
   replaceThreadLocation(threadId);
@@ -5400,6 +5450,7 @@ function beginNewThread() {
     queueWidget?.select(null);
     threadTitleWidget.select(null, null);
     threadSubagentsWidget.select(null, cachedThread(null, false)?.thread || state.threads.find((thread) => thread.id === null));
+    threadTitleWidget.contextChanged();
   state.composerKey = threadComposerKey(null, state.selectionId);
   restoreComposerDraft();
   replaceThreadLocation(null);
@@ -5445,6 +5496,7 @@ function renderLocalPrompt(id, text, threadId, selectionId, attachments = []) {
 
 async function submitPrompt(event) {
   event.preventDefault();
+  if (state.promptComposing) return;
   if (threadSubagentsWidget.isReadOnly()) return;
   const draftText = ui.prompt.value;
   const text = draftText.trim();
@@ -5456,7 +5508,6 @@ async function submitPrompt(event) {
   const inputRequest = selectedInputRequest();
   if (inputRequest) {
     notice("Responde la pregunta en su tarjeta. El borrador del escritor se conservará.");
-    return;
     return;
   }
   if (queueWidget?.mode() === "queue" && !selectedInputRequest()) {
@@ -5472,6 +5523,8 @@ async function submitPrompt(event) {
   }
   const selectionId = state.selectionId;
   const submissionComposerKey = state.composerKey;
+  const submissionDraftRevision = state.composerDraftRevisions.get(submissionComposerKey) || 0;
+  state.pendingComposerSubmissions.set(submissionComposerKey, { sentText: draftText, sentRevision: submissionDraftRevision });
   let targetComposerKey = submissionComposerKey;
   const cwd = currentWorkingFolder();
   const chatSettingOverrides = { ...currentChatSettings() };
@@ -5485,7 +5538,9 @@ async function submitPrompt(event) {
     return;
   }
   let targetThreadId = state.threadId;
-  clearComposerDraft(submissionComposerKey);
+  ui.prompt.value = "";
+  resetPromptHistoryNavigation();
+  updateComposerAction();
   state.attachments = [];
   renderAttachments();
   notice("");
@@ -5542,6 +5597,7 @@ async function submitPrompt(event) {
     queueWidget?.select(targetThreadId);
     threadTitleWidget.select(targetThreadId, threadTitleDomain.threadDisplayTitle(cachedThread(targetThreadId, false)?.thread || state.threads.find((thread) => thread.id === targetThreadId)));
     threadSubagentsWidget.select(targetThreadId, cachedThread(targetThreadId, false)?.thread || state.threads.find((thread) => thread.id === targetThreadId));
+    threadTitleWidget.contextChanged();
         state.composerKey = targetComposerKey;
         ui.title.textContent = threadLabel(started.thread);
         replaceThreadLocation(targetThreadId);
@@ -5571,6 +5627,23 @@ async function submitPrompt(event) {
       clearThreadActivity(targetThreadId);
     }
     refreshThreads();
+    const targetDraftRevision = state.composerDraftRevisions.get(targetComposerKey) ?? submissionDraftRevision;
+    const clearedDraft = CodexComposerSubmission.clearConfirmedComposerDraft({
+      drafts: state.composerDrafts, revisions: state.composerDraftRevisions, key: targetComposerKey,
+      sentText: draftText, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision, accepted: true,
+    });
+    if (clearedDraft && CodexComposerSubmission.shouldClearConfirmedComposerText({
+      accepted: true, key: targetComposerKey, currentKey: state.composerKey, sentText: draftText,
+      currentText: ui.prompt.value, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision,
+    })) {
+      ui.prompt.value = "";
+      resetPromptHistoryNavigation();
+      updateComposerAction();
+    }
+    state.pendingComposerSubmissions.delete(targetComposerKey);
+    state.attachments = CodexComposerSubmission.settleSubmittedAttachments(state.attachments, attachments, true);
+    CodexComposerSubmission.settleStoredSubmittedAttachments(state.composerAttachmentDrafts, targetComposerKey, attachments, true);
+    renderAttachments();
   } catch (error) {
     if (targetThreadId) {
       setCachedPendingUser(targetThreadId, null);
@@ -5579,24 +5652,37 @@ async function submitPrompt(event) {
         state.activeTurns.delete(targetThreadId);
       }
     }
+    const targetDraftRevision = state.composerDraftRevisions.get(targetComposerKey) ?? submissionDraftRevision;
+    CodexComposerSubmission.restoreFailedComposerDraft({
+      drafts: state.composerDrafts, revisions: state.composerDraftRevisions, key: targetComposerKey,
+      sentText: draftText, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision,
+      currentText: state.composerKey === targetComposerKey ? ui.prompt.value : "",
+      isCurrentComposer: state.composerKey === targetComposerKey,
+    });
+    state.pendingComposerSubmissions.delete(targetComposerKey);
+    if (state.composerKey === targetComposerKey && state.composerDrafts.has(targetComposerKey)) {
+      ui.prompt.value = state.composerDrafts.get(targetComposerKey);
+      ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);
+      updateComposerAction();
+    }
+    const recoveryAttachments = state.composerKey === targetComposerKey
+      ? state.attachments
+      : state.composerAttachmentDrafts.get(targetComposerKey) || [];
+    const restoredAttachments = CodexComposerSubmission.restoreFailedSubmittedAttachments(recoveryAttachments, attachments);
+    if (state.composerKey === targetComposerKey) {
+      state.attachments = restoredAttachments;
+      renderAttachments();
+    } else if (restoredAttachments.length) state.composerAttachmentDrafts.set(targetComposerKey, restoredAttachments);
     if (selectionId === state.selectionId) {
       pendingNode.remove();
       if (state.pendingUser?.id === pendingId) state.pendingUser = null;
       state.items.delete(pendingId);
-      if (!state.composerDrafts.has(targetComposerKey)) {
-        state.composerDrafts.set(targetComposerKey, draftText);
-      }
       if (state.composerKey === targetComposerKey) {
-        restoreComposerDraft(targetComposerKey);
         ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);
       }
-      state.attachments = attachments;
       renderAttachments();
       notice(error.message);
     } else {
-      if (!state.composerDrafts.has(targetComposerKey)) {
-        state.composerDrafts.set(targetComposerKey, draftText);
-      }
       notice(`Background turn failed: ${error.message}`);
     }
   } finally {
@@ -6063,7 +6149,19 @@ async function boot() {
     soundStatus.textContent = "Sonidos activados para esta página.";
   });
   agentStatusToasts.setNavigate((threadId) => { void openThread(threadId); });
+  threadTitleWidget.configure({
+    rpc,
+    getContext: () => ({
+      threadId: state.threadId,
+      isReadOnly: threadSubagentsWidget.isReadOnly(),
+      isReady: state.ready,
+    }),
+    onSaved: () => refreshThreads(),
+    onReadError: (error) => notice(`No se pudo actualizar el título desde el daemon: ${error?.message || 'error de lectura'}`),
+  });
   threadSubagentsWidget.configure({
+    rpc,
+    modelCatalog: () => state.models,
     listPage: (parentThreadId, cursor) => rpc("thread/list", {
       parentThreadId,
       limit: 50,
@@ -6114,6 +6212,7 @@ async function boot() {
     queueWidget?.select(requestedThreadId);
     threadTitleWidget.select(requestedThreadId, threadTitleDomain.threadDisplayTitle(cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId)));
     threadSubagentsWidget.select(requestedThreadId, cachedThread(requestedThreadId, false)?.thread || state.threads.find((thread) => thread.id === requestedThreadId));
+    threadTitleWidget.contextChanged();
     state.composerKey = threadComposerKey(requestedThreadId);
     restoreComposerDraft();
   }
@@ -6150,7 +6249,7 @@ function promptKeydown(event) {
     event.preventDefault();
     return;
   }
-  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  if (!CodexComposerSubmission.shouldSubmitPromptKeydown(event, state.promptComposing)) return;
   event.preventDefault();
   ui.composer.requestSubmit();
 }
@@ -6416,6 +6515,8 @@ if (globalThis.CODEX_WEB_TEST) {
   setSettingsOpen(false, false);
   ui.fileInput.addEventListener("change", () => uploadFiles(ui.fileInput.files));
   ui.prompt.addEventListener("input", handlePromptInput);
+  ui.prompt.addEventListener("compositionstart", () => { state.promptComposing = true; });
+  ui.prompt.addEventListener("compositionend", () => { state.promptComposing = false; });
   ui.prompt.addEventListener("keydown", promptKeydown);
   ui.prompt.addEventListener("paste", (event) => {
     const files = [...(event.clipboardData?.files || [])];

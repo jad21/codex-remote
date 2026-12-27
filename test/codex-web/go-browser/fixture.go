@@ -92,7 +92,7 @@ func fakeAppServer(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.Unmarshal(request.Params, &threadParams)
 		if request.Method == "thread/list" {
-			result = json.RawMessage(`{"data":[{"id":"thread-fixture","name":"Browser fixture","cwd":"/workspace","createdAt":1767225600,"updatedAt":1767225600,"recencyAt":1767225600,"status":{"type":"active","activeFlags":["waitingOnUserInput"]}},{"id":"thread-other-fixture","name":"Other workspace fixture","cwd":"/workspace-other/deep","createdAt":1767225500,"updatedAt":1767225500,"recencyAt":1767225500,"status":{"type":"idle"}}],"nextCursor":null}`)
+			result = json.RawMessage(`{"data":[{"id":"thread-fixture","name":"Browser fixture","cwd":"/workspace","createdAt":1767225600,"updatedAt":1767225600,"recencyAt":1767225600,"status":{"type":"active","activeFlags":["waitingOnUserInput"]}},{"id":"thread-other-fixture","name":"Other workspace fixture","cwd":"/workspace-other/deep","createdAt":1767225500,"updatedAt":1767225500,"recencyAt":1767225500,"status":{"type":"idle"}},{"id":"thread-unloaded-fixture","name":"Unloaded completed fixture","cwd":"/workspace-extra/proj","createdAt":1767225400,"updatedAt":1767225400,"recencyAt":1767225400,"status":{"type":"notLoaded"}}],"nextCursor":null}`)
 		} else if request.Method == "thread/read" || request.Method == "thread/resume" {
 			if threadParams.ThreadID == "thread-other-fixture" {
 				result = json.RawMessage(`{"thread":{"id":"thread-other-fixture","name":"Other workspace fixture","cwd":"/workspace-other/deep","createdAt":1767225500,"turns":[]}}`)
@@ -100,7 +100,9 @@ func fakeAppServer(w http.ResponseWriter, r *http.Request) {
 				result = json.RawMessage(`{"thread":{"id":"thread-fixture","name":"Browser fixture","createdAt":1767225600,"turns":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[{"id":"item-fixture","type":"userMessage","content":[{"type":"text","text":"fixture-history needle fixture-search"}]},{"id":"item-question","type":"agentMessage","questions":[{"id":"question-fixture","title":"Fixture question","options":[{"label":"Yes","value":"yes"}]},{"id":"question-fixture-2","title":"Second fixture question","question":"When should it happen?"}]}]}]}}`)
 			}
 		} else if request.Method == "thread/turns/list" {
-			if threadParams.ThreadID == "thread-other-fixture" {
+			if threadParams.ThreadID == "thread-unloaded-fixture" {
+				result = json.RawMessage(`{"data":[{"id":"unloaded-last-turn","status":"completed","items":[]}],"nextCursor":null}`)
+			} else if threadParams.ThreadID == "thread-other-fixture" {
 				result = json.RawMessage(`{"data":[],"nextCursor":null}`)
 			} else {
 				result = json.RawMessage(`{"data":[{"id":"turn-fixture","status":"inProgress","startedAt":1767225600,"items":[]}],"nextCursor":null}`)

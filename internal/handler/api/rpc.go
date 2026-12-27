@@ -18,6 +18,7 @@ import (
 type service struct {
 	settings  config.Settings
 	pins      models.PinStore
+	tags      models.TagStore
 	hub       models.PinBroadcaster
 	connector models.AppServerConnector
 }

@@ -249,6 +249,34 @@ test('HTTP history bridge fails explicitly when a JSON UI cannot safely represen
   await assert.rejects(response.text(), /refusing lossy conversion/);
 });
 
+test('tag API bridge encodes revisioned mutations and maps assignment snapshots', async () => {
+  const client = loadClient();
+  const types = client.types();
+  let wireRequest;
+  const nativeFetch = async (_url, init) => {
+    wireRequest = init;
+    return new Response(client.encode(types.TagsResponse, {
+      storeId: 'store-a', revision: 4,
+      tags: [{ id: 'tag-a', name: 'Trabajo', color: '#2288CC' }],
+      assignments: [{ threadId: 'thread-a', tagIds: ['tag-a'] }],
+      affectedConversations: 0,
+    }));
+  };
+  const response = await client.bridgeFetch('/api/tags/assign', {
+    method: 'PUT', body: JSON.stringify({ threadId: 'thread-a', tagIds: ['tag-a'], storeId: 'store-a', revision: 3 }),
+  }, nativeFetch);
+  assert.equal(new Headers(wireRequest.headers).get('Content-Type'), 'application/protobuf');
+  const decoded = types.ThreadTagsRequest.decode(wireRequest.body);
+  assert.equal(decoded.getThreadId?.() || decoded.threadId, 'thread-a');
+  assert.equal(decoded.storeId, 'store-a');
+  assert.equal(Number(decoded.revision), 3);
+  assert.deepEqual(await response.json(), {
+    storeId: 'store-a', revision: 4,
+    tags: [{ id: 'tag-a', name: 'Trabajo', color: '#2288CC' }],
+    assignments: { 'thread-a': ['tag-a'] }, affectedConversations: 0,
+  });
+});
+
 test('upload keeps native multipart request and decodes Protobuf metadata response', async () => {
   const client = loadClient();
   const types = client.types();

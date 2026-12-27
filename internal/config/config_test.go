@@ -41,17 +41,19 @@ func TestLoadPreservesExplicitDaemonSocket(t *testing.T) {
 // Objetivo: delegar modelo y razonamiento predeterminados a la configuración efectiva del daemon.
 // ```mermaid
 // flowchart LR
-//   EnvCodexWeb[valor heredado de Codex Web] -->|ignorar| Empty[sin override]
-//   ConfigDaemon[config/read del daemon] --> Default[modelo y razonamiento efectivos]
+//
+//	EnvCodexWeb[valor heredado de Codex Web] -->|ignorar| Empty[sin override]
+//	ConfigDaemon[config/read del daemon] --> Default[modelo y razonamiento efectivos]
+//
 // ```
 func TestChatDefaultsDelegateModelAndEffortToDaemon(t *testing.T) {
- settings := defaultChatSettings(func(name, fallback string) string {
-   if name == "CODEX_DEFAULT_MODEL" || name == "CODEX_DEFAULT_REASONING_EFFORT" {
-     return "legacy-codex-web-override"
-   }
-   return fallback
- })
- want := map[string]string{"model": "", "effort": "", "serviceTier": "", "personality": "none", "summary": "auto", "approvalPolicy": "on-request", "permissions": ":workspace"}
+	settings := defaultChatSettings(func(name, fallback string) string {
+		if name == "CODEX_DEFAULT_MODEL" || name == "CODEX_DEFAULT_REASONING_EFFORT" {
+			return "legacy-codex-web-override"
+		}
+		return fallback
+	})
+	want := map[string]string{"model": "", "effort": "", "serviceTier": "", "personality": "none", "summary": "auto", "approvalPolicy": "on-request", "permissions": ":workspace"}
 	for key, value := range want {
 		if settings[key] != value {
 			t.Errorf("%s=%q, want %q", key, settings[key], value)
@@ -217,5 +219,25 @@ func TestLoadRejectsRelativeUploadPaths(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+func TestLoadConfiguresFCMOnlyWithProjectAndAbsoluteCredentialPath(t *testing.T) {
+	// Objetivo: no arrancar el envío de notificaciones con una configuración FCM parcial o ruta relativa.
+	// Mermaid: flowchart LR; P[project + absolute credentials] --> E[FCM enabled]; M[missing/relative] --> X[configuration error]
+	t.Setenv("CODEX_WORKSPACE_ROOT", t.TempDir())
+	t.Setenv("REMOTO_FCM_PROJECT_ID", "remoto-android")
+	t.Setenv("REMOTO_FCM_SERVICE_ACCOUNT_FILE", "/run/secrets/fcm-service-account.json")
+	settings, err := Load()
+	if err != nil || settings.FCMProjectID != "remoto-android" || settings.FCMServiceAccountFile != "/run/secrets/fcm-service-account.json" {
+		t.Fatalf("settings=%+v err=%v", settings, err)
+	}
+	t.Setenv("REMOTO_FCM_SERVICE_ACCOUNT_FILE", "relative/service-account.json")
+	if _, err := Load(); err == nil {
+		t.Fatal("relative FCM credential path accepted")
+	}
+	t.Setenv("REMOTO_FCM_PROJECT_ID", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("partial FCM configuration accepted")
 	}
 }

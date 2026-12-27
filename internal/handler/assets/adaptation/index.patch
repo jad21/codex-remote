@@ -76,7 +76,7 @@
        </div>
      </dialog>
      <dialog id="preferences-dialog" class="preferences-dialog" aria-labelledby="preferences-title">
-@@ -256,6 +287,34 @@
+@@ -256,6 +287,39 @@
      </template>
      <script src="/static/vendor/markdown.js" data-math-script="/static/vendor/math.js" data-math-style="/static/vendor/math.css" defer></script>
      <script src="/static/account.js" defer></script>
@@ -98,6 +98,10 @@
 +    <script src="/codex-web/threads/activity-dom.js" defer></script>
 +    <script src="/codex-web/threads/settings.js" defer></script>
 +    <script src="/codex-web/threads/widget.js" defer></script>
++    <link rel="stylesheet" href="/codex-web/tags/tags.css">
++    <script src="/codex-web/conversation-actions/hold.js" defer></script>
++    <script src="/codex-web/tags/model.js" defer></script>
++    <script src="/codex-web/tags/widget.js" defer></script>
 +    <script src="/codex-web/threads/subagents.js" defer></script>
 +    <script src="/codex-web/threads/navigation.js" defer></script>
 +    <script src="/codex-web/threads/subagent-settings.js" defer></script>
@@ -105,6 +109,7 @@
 +    <script src="/codex-web/threads/title.js" defer></script>
 +    <script src="/codex-web/threads/title-widget.js" defer></script>
 +    <script src="/codex-web/composer/widget.js" defer></script>
++    <script src="/codex-web/composer/options.js" defer></script>
 +    <script src="/codex-web/composer/submission.js" defer></script>
 +    <script src="/codex-web/queue/model.js" defer></script>
 +    <script src="/codex-web/queue/widget.js" defer></script>
