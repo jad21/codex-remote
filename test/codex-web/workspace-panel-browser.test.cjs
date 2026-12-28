@@ -45,6 +45,11 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
       if (requestedPath === '/workspace/src/client.js') return route.fulfill({ json: { path: 'src/client.js', content: 'const message = "<script>"; // note\nconsole.log(message);', revision: 'revision-js' } });
       return route.fulfill({ json: { path: 'src/main.go', content: 'package main\r\n\r\nfunc main() {}', revision: 'revision-1' } });
     });
+    await page.route('**/api/thread-files**', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('threadId') !== 'fixture' || url.searchParams.get('path') !== '/tmp/report.tsv') return route.fulfill({ status: 403, json: { error: 'not linked' } });
+      return route.fulfill({ json: { path: '/tmp/report.tsv', content: 'pedido\testado\n', readOnly: true } });
+    });
     await page.route('**/api/attachments**', async (route) => {
       const url = new URL(route.request().url());
       const requestedPath = url.searchParams.get('path');
@@ -287,6 +292,13 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.getByRole('button', { name: 'Guardar archivo' }).click();
     await page.getByRole('button', { name: 'Vista previa de Markdown' }).click();
     assert.equal(await page.locator('.workspace-markdown h1').textContent(), 'Actualizado');
+    // Objetivo: abrir enlaces temporales de la sesión como lectura, sin exponer edición.
+    // Flujo: enlace /tmp → lectura autorizada por sesión → vista de texto sin guardar.
+    await page.evaluate(() => { const link = document.createElement('a'); link.id = 'temp-file'; link.href = '/tmp/report.tsv'; document.body.append(link); });
+    await page.locator('#temp-file').dispatchEvent('click');
+    await page.waitForFunction(() => document.querySelector('.workspace-code')?.textContent.includes('pedido'));
+    assert.equal(await page.getByRole('button', { name: 'Editar archivo' }).count(), 0);
+    assert.equal(new URL(page.url()).searchParams.get('workspace_file_thread'), 'fixture');
     await page.close();
   }
 });

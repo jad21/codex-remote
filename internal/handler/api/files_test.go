@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,49 @@ func filesHandler(t *testing.T, settings config.Settings, connector models.AppSe
 		t.Fatal(err)
 	}
 	return mux
+}
+
+// Objetivo: permitir leer solo archivos temporales enlazados explícitamente por la sesión solicitada.
+// Flujo: enlace exacto en mensaje del agente → lectura; ruta distinta o traversal → rechazo.
+func TestThreadReferencedTempFile(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "report.tsv")
+	if err := os.WriteFile(file, []byte("columna\tvalor\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := json.Marshal(map[string]any{"thread": map[string]any{"turns": []any{map[string]any{"items": []any{map[string]any{"type": "agentMessage", "text": "[detalle](" + file + ")"}}}}}})
+	client := &fileClient{result: result}
+	handler := filesHandler(t, config.Settings{WorkspaceRoot: t.TempDir()}, fileConnector{client})
+	request := httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(file), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "columna") || client.method != "thread/read" {
+		t.Fatalf("referenced file status=%d body=%s", response.Code, response.Body.String())
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(filepath.Join(dir, "other.tsv")), nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("unreferenced file status=%d", response.Code)
+	}
+	link := filepath.Join(dir, "outside.txt")
+	if err := os.Symlink("/etc/passwd", link); err != nil {
+		t.Fatal(err)
+	}
+	client.result, _ = json.Marshal(map[string]any{"thread": map[string]any{"turns": []any{map[string]any{"items": []any{map[string]any{"type": "agentMessage", "text": "[detalle](" + link + ")"}}}}}})
+	request = httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(link), nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code == http.StatusOK {
+		t.Fatal("symlink escaped the temporary root")
+	}
+	client.result, _ = json.Marshal(map[string]any{"thread": map[string]any{"turns": []any{map[string]any{"items": []any{map[string]any{"type": "reasoning", "text": "[detalle](" + file + ")"}}}}}})
+	request = httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(file), nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("non-agent message status=%d", response.Code)
+	}
 }
 
 // Objetivo: servir solo archivos regulares contenidos en el workspace y conservar inline/download.

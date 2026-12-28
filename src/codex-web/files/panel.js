@@ -79,11 +79,12 @@
   };
   const query = (path) => `?path=${encodeURIComponent(path || '.')}`;
   // Conservar la navegación de sesión y solo los datos necesarios para restaurar el visor.
-  function updateFileLocation(path = '', line = 0, attachmentHref = '') {
+  function updateFileLocation(path = '', line = 0, attachmentHref = '', threadID = '') {
     const url = new URL(location.href);
-    for (const key of ['workspace_file', 'workspace_line', 'workspace_attachment', 'workspace_name']) url.searchParams.delete(key);
+    for (const key of ['workspace_file', 'workspace_line', 'workspace_attachment', 'workspace_name', 'workspace_file_thread']) url.searchParams.delete(key);
     if (path) {
       url.searchParams.set('workspace_file', path);
+      if (threadID) url.searchParams.set('workspace_file_thread', threadID);
       if (line > 0) url.searchParams.set('workspace_line', String(line));
       if (attachmentHref) {
         url.searchParams.set('workspace_attachment', '1');
@@ -294,14 +295,14 @@
     setStatus(downloadable ? `Vista previa no disponible para ${name}; puedes descargar el archivo.` : `El archivo ${name} no está disponible para vista previa ni descarga.`);
   }
 
-  async function openFile(path, line = 0, attachmentHref = '') {
+  async function openFile(path, line = 0, attachmentHref = '', threadID = '') {
     if (!path.startsWith('/')) {
       const cwd = sessionCwd();
       if (!cwd) { setStatus('No se puede abrir esta ruta relativa: el directorio de la sesión no está disponible.'); return; }
       path = cwd.startsWith('/') ? `${cwd.replace(/\/$/, '')}/${path}` : path;
     }
     if (!await confirmPendingChanges()) return;
-    updateFileLocation(path, line, attachmentHref);
+    updateFileLocation(path, line, attachmentHref, threadID);
     panelState.selected = path; panelState.dirty = false; showAside('files');
     document.querySelector('.workspace-open')?.setAttribute('aria-expanded', 'true');
     filesView.classList.add('has-preview');
@@ -309,7 +310,7 @@
     const head = aside.querySelector('.workspace-file-name'); head.textContent = path;
     preview.replaceChildren(); setStatus('Abriendo archivo…');
     try {
-      const file = await api(`/api/workspace/file${query(path)}`); panelState.file = file;
+      const file = await api(threadID ? `/api/thread-files${query(path)}&threadId=${encodeURIComponent(threadID)}` : `/api/workspace/file${query(path)}`); panelState.file = file;
       const toolbar = document.createElement('div'); toolbar.className = 'workspace-file-tools';
       const edit = document.createElement('button'); edit.type = 'button'; edit.setAttribute('aria-label', 'Editar archivo'); edit.title = 'Editar archivo'; edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-.8L19 8.2 15.8 5 4.8 16zM14.5 6.3l3.2 3.2"/></svg>';
       const save = document.createElement('button'); save.type = 'button'; save.setAttribute('aria-label', 'Guardar archivo'); save.title = 'Guardar archivo'; save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3zm3 0v6h8V3M8 21v-8h8v8"/></svg>'; save.disabled = true;
@@ -347,7 +348,8 @@
         catch (error) { save.disabled = false; setStatus(`No se pudo guardar: ${error.message}`); return false; }
       };
       save.addEventListener('click', () => { void panelState.saveCurrent(); });
-      toolbar.append(edit, save, wrap); if (markdownToggle) toolbar.append(markdownToggle);
+      if (!file.readOnly) toolbar.append(edit, save);
+      toolbar.append(wrap); if (markdownToggle) toolbar.append(markdownToggle);
       // Abrir Markdown como documento; conservar el código si el renderizador no está disponible.
       if (markdownToggle && typeof globalThis.CodexMarkdown?.renderInto === 'function') {
         globalThis.CodexMarkdown.renderInto(markdown, file.content);
@@ -355,8 +357,9 @@
       }
       preview.append(toolbar, code, editor, markdown); updateView();
       if (line > 0 && !markdownMode) code.querySelector(`#workspace-line-${line}`)?.scrollIntoView({ block: 'center' });
-      setStatus(markdownMode ? 'Vista previa de Markdown' : markdownToggle ? 'Vista previa Markdown no disponible; se muestra el código fuente.' : 'Vista previa de texto');
+      setStatus(file.readOnly ? 'Vista previa de solo lectura' : markdownMode ? 'Vista previa de Markdown' : markdownToggle ? 'Vista previa Markdown no disponible; se muestra el código fuente.' : 'Vista previa de texto');
     } catch (error) {
+      if (threadID) { preview.replaceChildren(); setStatus(`No se pudo abrir el archivo de la sesión: ${error.message}`); return; }
       if (attachmentHref) { await previewAttachment(path, attachmentHref); return; }
       const media = document.createElement('iframe'); media.className = 'workspace-media-preview'; media.title = `Vista previa de ${path}`;
       media.src = `/api/workspace/preview${query(path)}`;
@@ -489,8 +492,12 @@
     if (link.hasAttribute('download')) return;
     try {
       const url = new URL(link.href, location.href);
+      if (url.origin !== location.origin) return;
       if (url.pathname === '/api/files') {
         const path = url.searchParams.get('path'); if (path) { event.preventDefault(); const line = Number(url.searchParams.get('line')) || 0; void openFile(path, line); }
+      } else if (url.pathname.startsWith('/tmp/')) {
+        const threadID = typeof state !== 'undefined' ? state.threadId : '';
+        if (threadID) { event.preventDefault(); void openFile(decodeURIComponent(url.pathname), 0, '', threadID); }
       } else if (url.pathname === '/api/attachments') {
         const path = url.searchParams.get('path');
         if (path) { event.preventDefault(); void openFile(path, 0, url.href); }
@@ -519,6 +526,7 @@
       const name = fileParams.get('workspace_name'); if (name) params.set('name', name);
       attachmentHref = `/api/attachments?${params}`;
     }
-    void openFile(restoredPath, restoredLine, attachmentHref);
+    const threadID = fileParams.get('workspace_file_thread') || '';
+    if (!threadID || (typeof state !== 'undefined' && state.threadId === threadID)) void openFile(restoredPath, restoredLine, attachmentHref, threadID);
   }
 })();
