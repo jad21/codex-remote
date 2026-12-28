@@ -17,7 +17,7 @@ test('skills picker stays within the viewport and selects an option', { timeout:
   t.after(() => browser.close());
   for (const [width, height] of [[320, 568], [360, 450], [390, 844], [1280, 900]]) {
     const page = await browser.newPage({ viewport: { width, height } });
-    await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><main class="shell"><section class="chat"><div class="composer"><div id="selected-model-status" class="model-status"><span id="selected-model">GPT-6.1 Terra</span><span id="selected-reasoning">default</span><span class="context-indicator"></span></div><textarea id="prompt">Borrador</textarea></div></section></main>');
+    await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><main class="shell"><section class="chat"><div class="composer"><div id="selected-model-status" class="model-status"><span id="selected-model">GPT-6.1 Terra</span><span id="selected-reasoning">default</span><span class="context-indicator"></span></div><textarea id="prompt">Borrador</textarea><div class="composer-tools"></div></div></section></main>');
     await page.addStyleTag({ content: read('vendor/sjtrny-codex-web/static/style.css') });
     await page.addStyleTag({ content: read('src/codex-web/workspaces.css') });
     await page.addScriptTag({ content: read('src/codex-web/skills/catalog.cjs') });
@@ -25,7 +25,7 @@ test('skills picker stays within the viewport and selects an option', { timeout:
     await page.evaluate(() => {
       const prompt = document.querySelector('#prompt');
       prompt.setSelectionRange(prompt.value.length, prompt.value.length);
-      createSkillPicker({ prompt, getCwd: () => '/test', listSkills: async () => ({ data: [{ cwd: '/test', skills: [{ name: 'audiogen:generate-audio', description: 'Generar audio de prueba', enabled: true }] }] }) }).mount(document.querySelector('.composer'));
+      createSkillPicker({ prompt, getCwd: () => '/test', listSkills: async () => ({ data: [{ cwd: '/test', skills: [{ name: 'audiogen:generate-audio', description: 'Generar audio de prueba', enabled: true }] }] }) }).mount(document.querySelector('.composer-tools'));
     });
     await page.getByRole('button', { name: 'Skills', exact: true }).click();
     const result = page.getByRole('button', { name: /audiogen:generate-audio/ });

@@ -39,7 +39,9 @@ function browserExecutable() {
 
 test('la aplicación completa mantiene protocolo, borrador y reconexión en móvil y desktop', { timeout: 120000 }, async (t) => {
   const listenPort = await port();
-  const server = spawn('go', ['run', '-mod=mod', './test/codex-web/go-browser'], {
+  // Permite reutilizar el fixture compilado cuando el compilador frío tarda demasiado.
+  const fixtureBinary = process.env.REMOTO_GO_BROWSER;
+  const server = spawn(fixtureBinary || 'go', fixtureBinary ? [] : ['run', '-mod=mod', './test/codex-web/go-browser'], {
     cwd: root, env: { ...process.env, BROWSER_FIXTURE_PORT: String(listenPort), GOCACHE: process.env.GOCACHE || '/tmp/remoto-go-cache' },
     stdio: ['ignore', 'pipe', 'pipe'], detached: true,
   });
@@ -73,7 +75,46 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     assert.equal(await qrPage.locator('#access-form').count(), 0, `QR session authorizes automatically at ${width}px`);
     const remembered = (await qrContext.cookies()).find((cookie) => cookie.name === 'codex_web_session');
     assert.ok(remembered?.httpOnly && remembered.expires > Date.now() / 1000, `HTTP-only session cookie is issued at ${width}px`);
+    // El primer HTML debe mostrar el loader incluso con la hoja principal retenida.
+    let releaseStyles;
+    let styleRequested;
+    const stylePending = new Promise(resolve => { styleRequested = resolve; });
+    const allowStyles = new Promise(resolve => { releaseStyles = resolve; });
+    await qrPage.route('**/static/style.css', async route => { styleRequested(); await allowStyles; await route.continue(); });
+    await qrPage.reload({ waitUntil: 'commit' });
+    await stylePending;
+    await qrPage.locator('#startup-loader').waitFor({ state: 'visible' });
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), '', 'first HTML disables the shell before external styles load');
+    assert.equal(await qrPage.locator('#shell').isVisible(), false, 'unformatted application is hidden on first paint');
+    assert.equal(await qrPage.locator('#startup-loader svg').evaluate(node => Math.round(node.getBoundingClientRect().width)), 48);
+    releaseStyles();
+    await qrPage.locator('#startup-loader').waitFor({ state: 'hidden', timeout: 20000 });
+    await qrPage.unroute('**/static/style.css');
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), null);
+    // Un fallo inicial no muestra controles inutilizables y permite reintentar.
+    await qrPage.route('**/api/config', route => route.fulfill({ status: 503, body: 'unavailable' }));
     await qrPage.reload({ waitUntil: 'domcontentloaded' });
+    await qrPage.locator('#startup-error').waitFor({ state: 'visible' });
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), '');
+    await qrPage.unroute('**/api/config');
+    await qrPage.getByRole('button', { name: 'Reintentar' }).click();
+    await qrPage.locator('#startup-loader').waitFor({ state: 'hidden', timeout: 20000 });
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), null);
+    // Un enlace directo espera el historial, no solo la creación de una caché vacía.
+    let releaseHistory;
+    let historyRequested;
+    const historyPending = new Promise(resolve => { historyRequested = resolve; });
+    const allowHistory = new Promise(resolve => { releaseHistory = resolve; });
+    await qrPage.route('**/api/history', async route => { historyRequested(); await allowHistory; await route.continue(); });
+    await qrPage.goto(`${base}/thread/thread-fixture`, { waitUntil: 'domcontentloaded' });
+    await historyPending;
+    await qrPage.waitForTimeout(300);
+    assert.equal(await qrPage.locator('#startup-loader').isVisible(), true);
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), '');
+    releaseHistory();
+    await qrPage.locator('#startup-loader').waitFor({ state: 'hidden', timeout: 20000 });
+    await qrPage.unroute('**/api/history');
+    assert.equal(await qrPage.locator('#shell').getAttribute('inert'), null);
     await qrPage.waitForSelector('#prompt', { state: 'attached', timeout: 15000 });
     assert.equal(await qrPage.locator('#access-form').count(), 0, `remembered QR session survives navigation at ${width}px`);
     // El cierre de sesión está en el menú lateral; en móvil debe abrirse antes de usarlo.
@@ -150,6 +191,19 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     }
     const threadLink = page.locator('#threads a').filter({ hasText: 'Browser fixture' });
     await threadLink.waitFor({ state: 'visible', timeout: 15000 });
+    // Criterio: ambas acciones quedan a la derecha, en una fila y con controles accesibles.
+    const shortcuts = await page.locator('.session-shortcuts').evaluate(group => {
+      const bar = group.getBoundingClientRect();
+      const buttons = [...group.querySelectorAll('button')].map(button => {
+        const box = button.getBoundingClientRect();
+        return { id: button.id, label: button.getAttribute('aria-label'), hasIcon: Boolean(button.querySelector('svg')),
+          x: box.x, y: box.y, right: box.right, width: box.width, height: box.height };
+      });
+      return { right: bar.right, buttons };
+    });
+    assert.deepEqual(shortcuts.buttons.map(item => [item.id, item.label, item.hasIcon]), [['new-thread', 'Nueva sesión', true], ['search-chats', 'Buscar chats', true]]);
+    assert.ok(shortcuts.buttons.every(item => item.width >= 44 && item.height >= 44));
+    assert.ok(Math.abs(shortcuts.buttons[0].y - shortcuts.buttons[1].y) < 1 && Math.abs(shortcuts.right - shortcuts.buttons[1].right) < 2);
     // Objetivo: imágenes devueltas por el daemon no muestran su carga Base64 como texto.
     const inlineImage = await page.evaluate(() => {
       const data = 'data:image/png;base64,aGVsbG8=';
@@ -186,6 +240,7 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await tagDialog.getByRole('button', { name: 'Crear y asignar' }).click();
     await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-fixture"] .conversation-tag')?.textContent === 'Trabajo');
     await tagDialog.getByRole('button', { name: 'Cerrar' }).click();
+    await page.evaluate(() => { setSidebarOpen(false, false); setSearchOpen(true, false); });
     const tagFilter = page.locator('.tag-filter');
     await tagFilter.locator('summary').click();
     const tagCheckbox = tagFilter.locator('label').filter({ hasText: 'Trabajo' }).getByRole('checkbox');
@@ -193,8 +248,9 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-other-fixture"]')?.hidden === true);
     await tagFilter.getByRole('button', { name: 'Limpiar filtro' }).click();
     await page.waitForFunction(() => document.querySelector('[data-thread-id="thread-other-fixture"]')?.hidden === false);
-    assert.equal(await secondTagRow.isVisible(), true, `clearing a tag filter restores other conversations at ${width}px`);
     await tagFilter.locator('summary').click();
+    await page.evaluate(() => { setSearchOpen(false, false); setSidebarOpen(true, false); });
+    assert.equal(await secondTagRow.isVisible(), true, `clearing a tag filter restores other conversations at ${width}px`);
     const appStateBeforeOpen = await page.evaluate(() => eval('({ready: state.ready, threadId: state.threadId, chunk: state.historyChunkBytes, connected: state.connectionStatus, notice: document.querySelector("#notice")?.textContent})'));
     await threadLink.click();
     await page.waitForURL('**/thread/thread-fixture', { timeout: 10000 });
@@ -303,6 +359,7 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
       window.__raceMode = '';
       window.rpc = (method, params) => {
         if (method === 'turn/start' && window.__raceMode) {
+          window.__raceParams = params;
           const mode = window.__raceMode;
           window.__raceMode = '';
           return new Promise((resolve, reject) => {
@@ -344,6 +401,21 @@ test('la aplicación completa mantiene protocolo, borrador y reconexión en móv
     await page.evaluate(() => window.__raceReject(new Error('fixture rejection')));
     await page.waitForFunction(() => window.__raceDone === true);
     assert.equal(await page.locator('#prompt').inputValue(), 'mensaje que debe recuperarse al fallar', 'rejected send restores its exact draft');
+    // Un toque durante composición espera el input final antes de iniciar el turno real simulado.
+    await page.evaluate(() => {
+      const p = document.querySelector('#prompt');
+      window.__racePending = false; window.__raceDone = false; window.__raceMode = 'success';
+      p.value = 'primera línea\núlti'; p.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      document.querySelector('#send').click();
+      p.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      p.value = 'primera línea\núltima línea'; p.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await page.waitForFunction(() => window.__racePending === true);
+    assert.ok(JSON.stringify(await page.evaluate(() => window.__raceParams.input)).includes('primera línea\\núltima línea'), 'the complete composed message reaches turn/start');
+    await page.evaluate(() => window.__raceResolve({ turn: { id: 'synthetic-ime-turn', status: 'completed' } }));
+    await page.waitForFunction(() => !eval('state.submittingThreads.has("thread-other-fixture")'));
+    assert.equal(await page.locator('#prompt').inputValue(), '');
     if (width <= 760) await page.locator('#menu').click();
     await page.getByRole('button', { name: 'Estado', exact: true }).click();
     await page.locator('.status-group-heading').first().waitFor({ state: 'visible' });

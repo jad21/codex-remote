@@ -1,5 +1,44 @@
 --- upstream/index.html
 +++ adapted/index.html
+@@ -13,7 +13,15 @@
+     <link rel="icon" href="/static/icons/app-icon.svg" type="image/svg+xml">
+     <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
++    <style>
++      #shell[inert]{visibility:hidden} .startup-loader{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--page-bg,#101112);color:var(--text,#ecebea);font:16px system-ui,sans-serif} .startup-loader svg{width:48px;height:48px;fill:none;stroke-width:4} .startup-loader-track{stroke:var(--border,#555)} .startup-loader-spinner{stroke:var(--focus,#78b7e8);stroke-linecap:round;stroke-dasharray:80 35;transform-origin:center;animation:startup-loader-spin .85s linear infinite} @keyframes startup-loader-spin{to{transform:rotate(360deg)}} @media(prefers-reduced-motion:reduce){.startup-loader-spinner{animation:none}} .startup-fallback{visibility:hidden;animation:startup-show-fallback 0s 20s forwards} @keyframes startup-show-fallback{to{visibility:visible}} .startup-failed>svg,.startup-failed>span,.startup-failed>.startup-fallback{display:none}
++    </style>
+     <script src="/static/theme.js"></script>
+     <link rel="stylesheet" href="/static/style.css">
+   </head>
+   <body>
+-    <main id="shell" class="shell">
++    <div id="startup-loader" class="startup-loader" role="status" aria-live="polite">
++      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle class="startup-loader-track" cx="24" cy="24" r="18"></circle><circle class="startup-loader-spinner" cx="24" cy="24" r="18"></circle></svg><span>Cargando conversaciones…</span>
++      <p id="startup-error" role="alert" hidden></p><button id="startup-retry" type="button" hidden>Reintentar</button>
++      <a class="startup-fallback" href="">Si la carga tarda demasiado, recargar</a><noscript>Activa JavaScript para utilizar Codex Web.</noscript>
++    </div>
++    <main id="shell" class="shell" inert>
+@@ -29,13 +37,16 @@
+           </button>
++          <div class="session-shortcuts" role="group" aria-label="Accesos de sesiones">
++            <button id="new-thread" type="button" aria-label="Nueva sesión" title="Nueva sesión">
++              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"></path></svg>
++            </button>
++            <button id="search-chats" class="sidebar-action" type="button" aria-controls="search-view" aria-pressed="false" aria-label="Buscar chats" title="Buscar chats">
++              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 5 5"></path></svg>
++            </button>
++          </div>
+           <button id="preferences-toggle" class="settings-cog" type="button" aria-controls="preferences-dialog" aria-expanded="false" aria-haspopup="dialog" aria-label="Open settings" title="Settings">⚙</button>
+           <button id="close-sidebar" class="close-sidebar" type="button" aria-label="Close conversations">×</button>
+         </div>
+         <div id="sidebar-content" class="sidebar-content">
+-          <button id="new-thread" class="wide">+ New thread</button>
+-          <button id="search-chats" class="wide sidebar-action" type="button" aria-controls="search-view" aria-pressed="false">
+-            <span aria-hidden="true">⌕</span>
+-            <span>Search chats</span>
+-          </button>
+           <nav id="threads" aria-label="Threads"></nav>
+         </div>
+       </aside>
 @@ -43,8 +43,11 @@
  
        <section id="chat" class="chat">
@@ -76,7 +115,7 @@
        </div>
      </dialog>
      <dialog id="preferences-dialog" class="preferences-dialog" aria-labelledby="preferences-title">
-@@ -256,6 +287,39 @@
+@@ -256,6 +287,41 @@
      </template>
      <script src="/static/vendor/markdown.js" data-math-script="/static/vendor/math.js" data-math-style="/static/vendor/math.css" defer></script>
      <script src="/static/account.js" defer></script>
@@ -90,6 +129,8 @@
 +    <script src="/codex-web/context/widget.js" defer></script>
 +    <script src="/codex-web/skills/catalog.js" defer></script>
 +    <script src="/codex-web/skills/widget.js" defer></script>
++    <script src="/codex-web/collaboration-mode/model.js" defer></script>
++    <script src="/codex-web/collaboration-mode/widget.js" defer></script>
 +    <script src="/codex-web/agents/transitions.js" defer></script>
 +    <script src="/codex-web/agents/dismiss.js" defer></script>
 +    <script src="/codex-web/agents/widget.js" defer></script>
@@ -104,12 +145,16 @@
 +    <script src="/codex-web/tags/widget.js" defer></script>
 +    <script src="/codex-web/threads/subagents.js" defer></script>
 +    <script src="/codex-web/threads/navigation.js" defer></script>
++    <script src="/codex-web/threads/processes/model.js" defer></script>
++    <script src="/codex-web/threads/processes/widget.js" defer></script>
 +    <script src="/codex-web/threads/subagent-settings.js" defer></script>
 +    <script src="/codex-web/threads/subagents-widget.js" defer></script>
 +    <script src="/codex-web/threads/title.js" defer></script>
 +    <script src="/codex-web/threads/title-widget.js" defer></script>
 +    <script src="/codex-web/composer/widget.js" defer></script>
 +    <script src="/codex-web/composer/options.js" defer></script>
++    <script src="/codex-web/composer/implement-plan/model.js" defer></script>
++    <script src="/codex-web/composer/implement-plan/widget.js" defer></script>
 +    <script src="/codex-web/composer/submission.js" defer></script>
 +    <script src="/codex-web/queue/model.js" defer></script>
 +    <script src="/codex-web/queue/widget.js" defer></script>

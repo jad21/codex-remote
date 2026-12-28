@@ -210,54 +210,68 @@ function activeTurnElapsed(turn, now = Date.now()) {
 }
 
 // El indicador no debe ocultar fallos ni mantener la interfaz bloqueada indefinidamente.
-function startupLoadingState({ ready = false, listDone = false, failed = false, timedOut = false } = {}) {
+function startupLoadingState({ ready = false, listDone = false, selectedReady = true, failed = false, timedOut = false } = {}) {
   if (failed || timedOut) return 'error';
-  return ready && listDone ? 'complete' : 'loading';
+  return ready && listDone && selectedReady ? 'complete' : 'loading';
 }
 
 // Observa únicamente el primer arranque sin modificar los cuerpos ni las respuestas HTTP.
 function mountStartupLoader({ doc, win, getState }) {
-  if (!doc?.body || typeof win?.fetch !== 'function') return null;
-  const loader = doc.createElement('div');
-  loader.className = 'startup-loader';
-  loader.setAttribute('role', 'status');
-  loader.setAttribute('aria-live', 'polite');
-  loader.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle class="startup-loader-track" cx="24" cy="24" r="18"></circle><circle class="startup-loader-spinner" cx="24" cy="24" r="18"></circle></svg><span>Cargando conversaciones…</span>';
-  doc.body.append(loader);
+  const loader = doc?.getElementById('startup-loader');
+  const shell = doc?.getElementById('shell');
+  const error = doc?.getElementById('startup-error');
+  const retry = doc?.getElementById('startup-retry');
+  if (!loader || !shell || !error || !retry || typeof win?.fetch !== 'function') return null;
   const original = win.fetch;
   let listDone = false;
   let finished = false;
   let connectionAttempted = false;
   let interval = null;
   let timeout = null;
-  function finish() {
+  function cleanup() {
     if (finished) return;
     finished = true;
     if (interval !== null) win.clearInterval(interval);
     if (timeout !== null) win.clearTimeout(timeout);
     if (win.fetch === observeFetch) win.fetch = original;
-    loader.remove();
+    doc.removeEventListener('codex-web/thread-list-ready', onListReady);
   }
+  function finish() { if (finished) return; cleanup(); shell.removeAttribute('inert'); loader.remove(); }
+  function fail(message) {
+    if (finished) return;
+    cleanup();
+    loader.classList?.add('startup-failed');
+    error.textContent = message;
+    error.hidden = false;
+    retry.hidden = false;
+  }
+  function onListReady() { listDone = true; }
+  doc.addEventListener('codex-web/thread-list-ready', onListReady);
+  retry.addEventListener('click', () => win.location.reload());
   function observeFetch(input, options) {
     const path = typeof input === 'string' ? input.split('?')[0] : '';
-    const tracked = path === '/api/config' || path === '/api/threads';
+    const tracked = path === '/api/config' || path === '/api/threads' || path === '/api/history';
     let request;
     try { request = original.apply(this, arguments); }
-    catch (error) { if (tracked) finish(); throw error; }
+    catch (error) { if (tracked) fail('No se pudo iniciar la aplicación.'); throw error; }
     if (tracked) Promise.resolve(request).then((response) => {
-      if (!response.ok) { finish(); return; }
-      if (path === '/api/threads' && (!options?.method || options.method.toUpperCase() === 'POST')) listDone = true;
-    }, () => finish());
+      if (!response.ok) fail('No se pudieron cargar los datos iniciales.');
+    }, () => fail('No se pudieron cargar los datos iniciales.'));
     return request;
   }
   win.fetch = observeFetch;
   interval = win.setInterval(() => {
-    const snapshot = getState();
+    let snapshot;
+    try { snapshot = getState(); } catch (_) { return; }
     if (snapshot?.connectionStatus === 'connecting') connectionAttempted = true;
-    if (connectionAttempted && snapshot?.connectionStatus === 'offline') { finish(); return; }
-    if (startupLoadingState({ ready: snapshot?.ready, listDone }) === 'complete') finish();
+    if (connectionAttempted && snapshot?.connectionStatus === 'offline') { fail('No se pudo conectar con el servicio.'); return; }
+    const entry = snapshot?.threadId ? snapshot?.threadCache?.get?.(snapshot.threadId) : null;
+    const selectedReady = !snapshot?.threadId || Boolean(entry && (snapshot.historyChunkBytes
+      ? entry.history?.initialized === true && !entry.history.error
+      : entry.generation === snapshot.connectionGeneration));
+    if (startupLoadingState({ ready: snapshot?.ready, listDone, selectedReady }) === 'complete') finish();
   }, 100);
-  timeout = win.setTimeout(finish, 20000);
+  timeout = win.setTimeout(() => fail('El arranque tardó demasiado. Vuelve a intentarlo.'), 20000);
   return { close: finish };
 }
 

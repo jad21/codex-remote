@@ -20,7 +20,8 @@ test('hold actions cancel safely and execute once on mobile and desktop', async 
     const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: width < 600, hasTouch: width < 600 });
     t.after(() => page.close());
     await page.clock.install();
-    await page.setContent('<details open><summary>Acciones</summary><button id="archive">Archivar</button><button id="delete">Borrar</button></details>');
+    await page.setContent('<details open><summary>Acciones</summary><button class="thread-hold-action" id="archive">Archivar</button><button class="thread-hold-action" id="delete">Borrar</button></details>');
+    await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     await page.addScriptTag({ path: holdModule });
     await page.evaluate(() => {
       window.actionCalls = [];
@@ -38,6 +39,21 @@ test('hold actions cancel safely and execute once on mobile and desktop', async 
       }
     });
     const archive = page.locator('#archive');
+    // Objetivo: ocultar leyendas sin perder sus descripciones accesibles ni los errores.
+    // Flujo: reposo → descripción accesible oculta → indisponible visible → progreso numérico.
+    const description = archive.locator('.conversation-hold-description');
+    const status = archive.locator('.conversation-hold-status');
+    assert.ok((await archive.getAttribute('aria-describedby')).includes(await description.getAttribute('id')));
+    assert.ok((await description.boundingBox()).width <= 1, 'the instructional legend is visually hidden');
+    assert.ok((await status.boundingBox()).width <= 1, 'idle instructions do not occupy the menu');
+    // Objetivo: el relleno y el porcentaje solo aparecen sobre el botón durante la pulsación.
+    // Flujo: reposo invisible → mantener con relleno superpuesto → soltar y ocultar.
+    const progress = archive.locator('.conversation-hold-progress');
+    assert.equal(await progress.evaluate((node) => getComputedStyle(node).opacity), '0');
+    await archive.evaluate((button) => button.__hold.setAvailability(false, 'Sin conexión'));
+    assert.ok((await status.boundingBox()).width > 1, 'unavailability remains visible');
+    assert.match(await status.textContent(), /Sin conexión/);
+    await archive.evaluate((button) => button.__hold.setAvailability(true));
     const start = async (pointerId = 1) => archive.dispatchEvent('pointerdown', { pointerId, isPrimary: true, button: 0, clientX: 20, clientY: 20 });
     const assertCancelled = async (cancel) => {
       const callsBefore = await page.evaluate(() => [...window.actionCalls]);
@@ -50,6 +66,7 @@ test('hold actions cancel safely and execute once on mobile and desktop', async 
     };
 
     await assertCancelled(() => archive.dispatchEvent('pointerup', { pointerId: 1, button: 0 }));
+    assert.equal(await progress.evaluate((node) => getComputedStyle(node).opacity), '0');
     await assertCancelled(() => archive.dispatchEvent('pointercancel', { pointerId: 1 }));
     await assertCancelled(() => page.evaluate(() => document.dispatchEvent(new PointerEvent('pointermove', {
       pointerId: 1, clientX: 40, clientY: 20, bubbles: true,
@@ -94,6 +111,14 @@ test('hold actions cancel safely and execute once on mobile and desktop', async 
     await deleteButton.dispatchEvent('pointerdown', { pointerId: 2, isPrimary: true, button: 0, clientX: 20, clientY: 20 });
     await page.clock.runFor(1600);
     assert.ok(Number(await deleteButton.locator('.conversation-hold-progress').getAttribute('aria-valuenow')) >= 49);
+    assert.match(await deleteButton.locator('.conversation-hold-status').textContent(), /^\d+ %$/);
+    const overlay = deleteButton.locator('.conversation-hold-progress');
+    assert.equal(await overlay.evaluate((node) => getComputedStyle(node).opacity), '1');
+    const buttonBox = await deleteButton.boundingBox();
+    const overlayBox = await overlay.boundingBox();
+    const statusBox = await deleteButton.locator('.conversation-hold-status').boundingBox();
+    assert.ok(Math.abs(overlayBox.width - buttonBox.width) < 5 && Math.abs(overlayBox.height - buttonBox.height) < 5, 'the fill overlays the whole button');
+    assert.ok(statusBox.y >= buttonBox.y && statusBox.y + statusBox.height <= buttonBox.y + buttonBox.height, 'the percentage stays inside the button');
     assert.equal(await deleteButton.getAttribute('aria-pressed'), 'true');
     await page.clock.runFor(1500);
     await page.clock.runFor(0);
@@ -107,6 +132,7 @@ test('hold actions cancel safely and execute once on mobile and desktop', async 
 
     const repeated = await page.evaluate(() => window.actionCalls.length);
     await deleteButton.dispatchEvent('pointerup', { pointerId: 2, button: 0 });
+    await page.evaluate(() => document.dispatchEvent(new Event('conversation-selection-changed')));
     assert.equal(await page.evaluate(() => window.actionCalls.length), repeated);
     await page.evaluate(() => {
       window.stressCalls = 0;
@@ -151,19 +177,27 @@ test('conversation menu gates archive and delete on full descendant inventory an
       window.rpcCalls = [];
       window.validationCalls = [];
       window.connected = true;
+      window.selectedThreadId = 'root';
       window.descendants = [{ id: 'invisible-active-child', parentThreadId: 'root', status: { type: 'active' } }];
       window.refreshCalls = 0;
+      window.activeCloseTurn = false;
+      window.closedEvents = [];
+      document.addEventListener('codex-web/thread-closed', event => window.closedEvents.push(event.detail));
       const rpc = async (method, params) => {
         window.rpcCalls.push({ method, params });
         if (window.rejectNextRPC) { window.rejectNextRPC = false; throw new Error('synthetic RPC timeout'); }
-        return {};
+        if (method === 'turn/interrupt') { window.activeCloseTurn = 'interrupted'; return {}; }
+        if (method === 'thread/read') return { thread: { id: params.threadId, status: { type: 'notLoaded' } } };
+        return method === 'thread/unsubscribe' ? { status: 'unsubscribed' } : method === 'thread/turns/list' ? { data: window.activeCloseTurn ? [{ id: 'turn-1', status: window.activeCloseTurn }] : [] } : {};
       };
       tagsWidget.configureConversationActions({
         rpc,
         isReady: () => window.connected,
+        selectedThreadId: () => window.selectedThreadId,
         isActive: () => false,
-        validateRemoval: async (threadId, action) => {
+        validateRemoval: (threadId, action) => {
           window.validationCalls.push({ threadId, action });
+          if (window.deferValidation) return new Promise((resolve) => { window.resolveValidation = resolve; });
           const tree = [{ id: threadId, status: { type: 'idle' } }, ...window.descendants];
           return tree.every((thread) => thread.status?.type === 'idle')
             && !hasActiveConversationDescendant(threadId, tree, (id) =>
@@ -177,6 +211,37 @@ test('conversation menu gates archive and delete on full descendant inventory an
     const openMenu = async () => { await menu.evaluate((node) => { node.open = true; }); await page.clock.runFor(0); };
     const action = (name) => page.locator(`[data-action="${name}"]`);
     const start = async (name, pointerId = 1) => action(name).dispatchEvent('pointerdown', { pointerId, isPrimary: true, button: 0, clientX: 20, clientY: 20 });
+    // Criterio: soltar antes de 3 s no cierra ni altera una conversación.
+    await openMenu();
+    assert.equal(await action('close').count(), 1);
+    await start('close', 11);
+    await page.clock.runFor(1000);
+    await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, button: 0, bubbles: true })));
+    await page.clock.runFor(0);
+    assert.equal(await page.evaluate(() => window.rpcCalls.length), 0);
+    // Criterio: al completar la pulsación se libera solo la suscripción del hilo elegido.
+    await openMenu();
+    await start('close', 12);
+    await page.clock.runFor(3100);
+    await page.waitForFunction(() => window.closedEvents.length === 1, null, { timeout: 2000 });
+    assert.deepEqual(await page.evaluate(() => window.rpcCalls), [
+      { method: 'thread/turns/list', params: { threadId: 'root', limit: 1, sortDirection: 'desc' } },
+      { method: 'thread/unsubscribe', params: { threadId: 'root' } },
+      { method: 'thread/read', params: { threadId: 'root', includeTurns: false } },
+    ]);
+    assert.deepEqual(await page.evaluate(() => window.closedEvents[0]), { threadId: 'root', status: { type: 'notLoaded' } });
+    assert.equal(await page.locator('.thread-copy-status').textContent(), '');
+    await page.waitForFunction(() => !document.querySelector('.thread-row-actions').open);
+    assert.equal(await menu.evaluate(node => node.open), false);
+    await page.evaluate(() => { window.rpcCalls = []; window.refreshCalls = 0; });
+    // Criterio: la sesión activa se interrumpe y solo después se libera la suscripción.
+    await page.evaluate(() => { window.activeCloseTurn = 'inProgress'; });
+    await openMenu();
+    await start('close', 13);
+    await page.clock.runFor(3100);
+    await page.waitForFunction(() => window.closedEvents.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.rpcCalls.map(call => call.method)), ['thread/turns/list', 'turn/interrupt', 'thread/turns/list', 'thread/unsubscribe', 'thread/read']);
+    await page.evaluate(() => { window.activeCloseTurn = false; window.rpcCalls = []; window.refreshCalls = 0; });
     await openMenu();
     const archive = action('archive');
     await start('archive');
@@ -221,6 +286,40 @@ test('conversation menu gates archive and delete on full descendant inventory an
     assert.equal(await page.evaluate(() => window.refreshCalls), 2, 'success and uncertain RPC each refresh once instead of retrying');
     await page.clock.runFor(3500);
     assert.equal(await page.evaluate(() => window.rpcCalls.length), 2, 'a timeout never triggers an automatic second mutation');
+
+    await page.evaluate(() => { window.deferValidation = true; });
+    await openMenu();
+    await start('archive', 8);
+    await page.clock.runFor(3100);
+    await page.waitForFunction(() => window.validationCalls.length === 5);
+    await page.evaluate(() => {
+      window.selectedThreadId = null;
+      document.dispatchEvent(new Event('conversation-selection-changed'));
+      window.resolveValidation(true);
+    });
+    await page.clock.runFor(0);
+    assert.equal(await page.evaluate(() => window.rpcCalls.length), 2, 'a new-thread selection invalidates a pending preflight');
+
+    await page.evaluate(() => { window.selectedThreadId = 'root'; window.deferValidation = true; });
+    await openMenu();
+    await start('archive', 9);
+    await page.clock.runFor(3100);
+    await page.waitForFunction(() => window.validationCalls.length === 6);
+    await page.evaluate(() => { window.selectedThreadId = null; window.resolveValidation(true); });
+    await page.clock.runFor(0);
+    assert.equal(await page.evaluate(() => window.rpcCalls.length), 2, 'selection identity guards the preflight even without a notification event');
+
+    await page.evaluate(() => { window.deferValidation = true; });
+    await openMenu();
+    await start('archive', 10);
+    await page.clock.runFor(3100);
+    await page.waitForFunction(() => window.validationCalls.length === 7);
+    await page.evaluate(() => {
+      document.querySelector('.thread-row-actions').open = false;
+      window.resolveValidation(true);
+    });
+    await page.clock.runFor(0);
+    assert.equal(await page.evaluate(() => window.rpcCalls.length), 2, 'closing the row menu invalidates a pending preflight');
 
     const secondPage = await browser.newPage({ viewport: { width, height: 844 }, isMobile: width < 600, hasTouch: width < 600 });
     t.after(() => secondPage.close());

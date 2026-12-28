@@ -20,11 +20,36 @@ function unwatchHoldBinding(binding) {
 
 // Objetivo: limitar solicitudes al protocolo app-server confirmado y conservar el hilo elegido por la fila.
 function createConversationActionRequest(action, threadId) {
-  const methods = { archive: 'thread/archive', delete: 'thread/delete' };
+  const methods = { archive: 'thread/archive', delete: 'thread/delete', close: 'thread/unsubscribe' };
   const method = methods[action];
   if (!method) throw new TypeError(`unsupported conversation action: ${action}`);
   if (typeof threadId !== 'string' || !threadId.trim()) throw new TypeError('threadId is required');
   return { method, params: { threadId } };
+}
+
+// Objetivo: confirmar que el turno de la sesión terminó antes de soltar su suscripción.
+async function interruptConversationBeforeClose({ threadId, rpc, isCurrent = () => true, delay = ms => new Promise(resolve => setTimeout(resolve, ms)), maxChecks = 60 }) {
+  if (!threadId || typeof rpc !== 'function') throw new TypeError('threadId and rpc are required');
+  const readTurn = async () => {
+    if (!isCurrent()) throw new Error('La intención de cierre cambió.');
+    const result = await rpc('thread/turns/list', { threadId, limit: 1, sortDirection: 'desc' });
+    if (!Array.isArray(result?.data) || result.data.length > 1) throw new Error('No se pudo confirmar el turno de la conversación.');
+    const turn = result.data[0];
+    if (!turn) return null;
+    if (typeof turn.id !== 'string' || !turn.id || !['inProgress', 'completed', 'failed', 'interrupted'].includes(turn.status)) throw new Error('Estado del turno no disponible.');
+    return turn;
+  };
+  const active = await readTurn();
+  if (!active || active.status !== 'inProgress') return;
+  if (!isCurrent()) throw new Error('La intención de cierre cambió.');
+  await rpc('turn/interrupt', { threadId, turnId: active.id });
+  for (let attempt = 0; attempt < maxChecks; attempt++) {
+    const latest = await readTurn();
+    if (!latest || latest.id !== active.id) throw new Error('El turno cambió durante el cierre.');
+    if (latest.status !== 'inProgress') return;
+    await delay(500);
+  }
+  throw new Error('La interrupción no se confirmó; la conversación sigue abierta.');
 }
 
 // Objetivo: detectar actividad en todo el árbol conocido antes de permitir una operación sobre su raíz.
@@ -83,6 +108,7 @@ async function collectConversationInventory(threadId, listPage, { maxPages = 100
   for (const archived of [false, true]) {
     const rootPage = await listPage({ includedThreadIds: [threadId], archived, limit: 2 });
     if (!rootPage || !Array.isArray(rootPage.data)) throw new Error('Root inventory is incomplete.');
+    if (rootPage.nextCursor != null) throw new Error('Root inventory returned an unexpected cursor.');
     for (const candidate of rootPage.data) {
       if (candidate?.id !== threadId || root) throw new Error('Root inventory is invalid or duplicated.');
       root = candidate;
@@ -210,6 +236,7 @@ const bindHoldAction = (button, {
   button.setAttribute('aria-describedby', `${descriptionNode.id} ${progressId} ${status.id}`);
   button.setAttribute('aria-keyshortcuts', 'Enter Space');
   button.dataset.holdAction = label;
+  button.dataset.holdPhase = 'idle';
   button.disabled = !enabled;
 
   let available = enabled;
@@ -218,14 +245,16 @@ const bindHoldAction = (button, {
   let startX = 0;
   let startY = 0;
   let disposed = false;
+  let intentGeneration = 0;
 
   function render(state) {
+    button.dataset.holdPhase = state.phase;
     progress.setAttribute('aria-valuenow', String(state.percent));
     progress.style.setProperty('--hold-progress', `${state.percent}%`);
     button.setAttribute('aria-pressed', String(state.phase === 'holding'));
     status.setAttribute('aria-live', state.phase === 'holding' ? 'off' : 'polite');
-    if (state.phase === 'holding') status.textContent = `Mantén 3 s para ${label}. ${state.percent} %.`;
-    else if (state.phase === 'executing') status.textContent = `100 %. Ejecutando ${label.toLocaleLowerCase()}…`;
+    if (state.phase === 'holding') status.textContent = `${state.percent} %`;
+    else if (state.phase === 'executing') status.textContent = `Ejecutando ${label.toLocaleLowerCase()}…`;
     else if (state.phase === 'complete') status.textContent = state.message;
     else if (state.phase === 'error') status.textContent = `No se pudo confirmar ${label.toLocaleLowerCase()}: ${state.message}`;
     else if (state.message && state.message !== 'idle') status.textContent = 'Cancelado. Mantén pulsado durante 3 segundos para intentar de nuevo.';
@@ -237,8 +266,10 @@ const bindHoldAction = (button, {
     durationMs,
     onChange: render,
     run: async () => {
-      await run();
-      if (menu) menu.open = false;
+      const activation = intentGeneration;
+      const isCurrent = () => !disposed && activation === intentGeneration && button.isConnected && (!menu || menu.open);
+      await run({ isCurrent });
+      if (isCurrent() && menu) menu.open = false;
     },
   });
 
@@ -255,7 +286,11 @@ const bindHoldAction = (button, {
     activePointerId = null;
     controller.release();
   }
-  function cancel(reason) { activePointerId = null; controller.cancel(reason); }
+  function cancel(reason) {
+    intentGeneration += 1;
+    activePointerId = null;
+    controller.cancel(reason);
+  }
   function onPointerMove(event) {
     if (activePointerId === null || event.pointerId !== activePointerId) return;
     if (Math.hypot(event.clientX - startX, event.clientY - startY) > 12) cancel('pointer-moved');
@@ -343,11 +378,12 @@ const bindHoldAction = (button, {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {
-  createHoldController, createConversationActionRequest, hasActiveConversationDescendant, collectConversationDescendants, collectConversationInventory,
+  createHoldController, createConversationActionRequest, interruptConversationBeforeClose, hasActiveConversationDescendant, collectConversationDescendants, collectConversationInventory,
 };
 if (typeof globalThis !== 'undefined') {
   globalThis.createHoldController = createHoldController;
   globalThis.createConversationActionRequest = createConversationActionRequest;
+  globalThis.interruptConversationBeforeClose = interruptConversationBeforeClose;
   globalThis.hasActiveConversationDescendant = hasActiveConversationDescendant;
   globalThis.collectConversationDescendants = collectConversationDescendants;
   globalThis.collectConversationInventory = collectConversationInventory;

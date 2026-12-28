@@ -357,6 +357,7 @@
 @@ -3128,6 +3206,10 @@
        state.connectionGeneration += 1;
        state.ready = true;
++      collaborationModeWidget?.connectionChanged(true);
        setStatus("connected", "online");
 +      queueWidget?.connectionChanged(true);
 +      tagsWidget.connectionChanged();
@@ -379,6 +380,9 @@
    socket.addEventListener("close", () => {
      if (state.ws !== socket) return;
      state.ready = false;
++    collaborationModeWidget?.connectionChanged(false);
++    planImplementWidget?.handleNotification("connection/lost", {});
++    sessionProcessesWidget?.handleNotification("connection/lost", {});
 +    queueWidget?.connectionChanged(false);
 +    tagsWidget.connectionChanged();
 +    threadTitleWidget.contextChanged();
@@ -392,6 +396,9 @@
  
  function handleNotification(method, params) {
 +  tagsWidget.handleNotification(method, params);
++  collaborationModeWidget?.handleNotification(method, params);
++  planImplementWidget?.handleNotification(method, params);
++  sessionProcessesWidget?.handleNotification(method, params);
 +  contextWidget.handleNotification(method, params);
 +  threadSubagentsWidget.handleNotification(method, params);
 +  threadTitleWidget.handleNotification(method, params);
@@ -404,6 +411,7 @@
        return;
      case "codex-web/connected":
 +      tagsWidget.refresh();
++      collaborationModeWidget?.connectionChanged();
        return;
      case "codex-web/error":
        notice(params.message || "Proxy error");
@@ -595,9 +603,19 @@
      case "mcpToolCall":
        upsertToolActivity(
          itemId,
-@@ -4603,6 +4729,7 @@
+@@ -4535,6 +4661,8 @@
+   const expectedHistory = cachedThread(threadId, false)?.history;
+   if (!expectedHistory) return null;
++  const modeResumeToken = collaborationModeWidget?.captureResume(threadId);
+   const result = await rpc("thread/resume", { threadId, excludeTurns: true });
+   if (generation !== state.connectionGeneration || !state.ready
+     || cachedThread(threadId, false)?.history !== expectedHistory) return null;
++  collaborationModeWidget?.applyResume(threadId, result?.collaborationMode || result?.thread?.collaborationMode, modeResumeToken);
+   let entry = mergeThreadSnapshot({ ...threadWithModel(result), turns: [] });
+@@ -4603,6 +4729,8 @@
  function renderCachedThread(entry) {
    const thread = entry.thread;
++  ui.messages.dataset.threadId = String(thread.id);
    ui.title.textContent = threadLabel(thread);
 +  threadTitleWidget.resolve(thread.id, threadTitleDomain.threadDisplayTitle(thread));
    renderWorkingFolder();
@@ -834,7 +852,7 @@
      question.hidden = !pendingQuestions.has(thread.id);
      const pinned = state.pinnedThreads.has(thread.id);
      row.classList.toggle("pinned", pinned);
-@@ -4822,7 +5134,25 @@
+@@ -4757,8 +4880,7 @@
      const timestamp = activityTimestamp
        ? new Date(activityTimestamp * 1000).toLocaleString()
        : "Unknown time";
@@ -872,16 +890,25 @@
    }
    for (const [threadId, item] of state.threadNodes) {
      if (!nextNodes.has(threadId)) item.row.remove();
-@@ -4970,8 +5304,18 @@
+@@ -4958,5 +5294,6 @@
+     render();
+     updateControls();
+     void refreshThreadQuestions(state.threads);
++    document.dispatchEvent(new Event("codex-web/thread-list-ready"));
+     return true;
+   } catch (error) {
+@@ -4970,8 +5306,19 @@
    if (!state.ready && !state.threadListHttp) return;
    saveCurrentThreadView();
    saveComposerDraft();
 +  threadNavigationDomain.saveDraftAttachments(state.composerAttachmentDrafts, state.composerKey, state.attachments);
    const selectionId = ++state.selectionId;
    state.threadId = threadId;
++  ui.messages.removeAttribute("data-thread-id");
 +  document.dispatchEvent(new Event("conversation-selection-changed"));
 +  if (sidebarIsMobile()) setSidebarOpen(false, false);
 +    contextWidget.select(threadId);
++    collaborationModeWidget?.select(threadId, cachedThread(threadId, false)?.thread || state.threads.find((thread) => thread.id === threadId));
 +    agentStatusToasts.read(threadId);
 +    skillPicker.refresh();
 +    queueWidget?.select(threadId);
@@ -891,12 +918,21 @@
    state.composerKey = threadComposerKey(threadId, selectionId);
    restoreComposerDraft();
    replaceThreadLocation(threadId);
-@@ -5121,6 +5464,14 @@
+@@ -5009,4 +5340,6 @@
++    const modeResumeToken = collaborationModeWidget?.captureResume(threadId);
+     const result = await rpc("thread/resume", { threadId });
+     const thread = threadWithModel(result);
+     const refreshed = mergeThreadSnapshot(thread);
+     if (selectionId !== state.selectionId || state.threadId !== threadId) return;
++    collaborationModeWidget?.applyResume(threadId, result?.collaborationMode || thread?.collaborationMode, modeResumeToken);
+@@ -5121,6 +5464,15 @@
    setSearchOpen(false, false);
    state.selectionId += 1;
    state.threadId = null;
++  document.dispatchEvent(new Event("conversation-selection-changed"));
 +  if (sidebarIsMobile()) setSidebarOpen(false, false);
 +    contextWidget.select(null);
++    collaborationModeWidget?.select(null, null);
 +    agentStatusToasts.read(null);
 +    skillPicker.refresh();
 +    queueWidget?.select(null);
@@ -908,13 +944,18 @@
    replaceThreadLocation(null);
 @@ -5166,6 +5517,8 @@
  
- async function submitPrompt(event) {
+-async function submitPrompt(event) {
++async function submitPrompt(event, source = null) {
    event.preventDefault();
 +  if (state.promptComposing) return;
 +  if (threadSubagentsWidget.isReadOnly()) return;
-   const draftText = ui.prompt.value;
++  const preserveComposerDraft = source?.preserveComposerDraft === true;
++  if (preserveComposerDraft && !state.threadId) return false;
+-  const draftText = ui.prompt.value;
++  const draftText = preserveComposerDraft && typeof source?.text === "string" ? source.text : ui.prompt.value;
    const text = draftText.trim();
-   const attachments = [...state.attachments];
+-  const attachments = [...state.attachments];
++  const attachments = preserveComposerDraft ? [] : [...state.attachments];
 @@ -5175,7 +5528,15 @@
      || state.interruptingTurns.has(selectedTurnId())) return;
    const inputRequest = selectedInputRequest();
@@ -932,6 +973,10 @@
      return;
    }
    if (selectedThreadBusy()) {
++    if (preserveComposerDraft) {
++      notice("Espera a que termine el turno antes de implementar el plan.");
++      return false;
++    }
 @@ -5185,6 +5546,8 @@
    }
    const selectionId = state.selectionId;
@@ -941,21 +986,41 @@
    let targetComposerKey = submissionComposerKey;
    const cwd = currentWorkingFolder();
    const chatSettingOverrides = { ...currentChatSettings() };
+@@ -5193,6 +5556,9 @@
+   const chatSettings = effectiveChatSettings(chatSettingOverrides);
+   const turnParams = turnSettingsParams(chatSettings);
++  const startsNewThread = !state.threadId;
++  const collaborationModeForTurn = collaborationModeWidget?.modeForTurn(state.threadId);
++  if (collaborationModeForTurn) {
++    try { Object.assign(turnParams, collaborationModeWidget.turnParams(state.threadId, chatSettings)); }
++    catch (error) {
++      state.pendingComposerSubmissions.delete(submissionComposerKey);
++      notice(`No se inició el turno: ${error.message}`);
++      return;
++    }
++  }
+   // Omission uses the server's sticky model, including changes from another
+   // device since this page opened. Only an explicit choice overrides it.
 @@ -5198,7 +5561,9 @@
      return;
    }
    let targetThreadId = state.threadId;
 -  clearComposerDraft(submissionComposerKey);
-+  ui.prompt.value = "";
-+  resetPromptHistoryNavigation();
-+  updateComposerAction();
-   state.attachments = [];
-   renderAttachments();
+-  state.attachments = [];
+-  renderAttachments();
++  if (!preserveComposerDraft) {
++    ui.prompt.value = "";
++    resetPromptHistoryNavigation();
++    updateComposerAction();
++    state.attachments = [];
++    renderAttachments();
++  }
    notice("");
 @@ -5249,6 +5614,13 @@
          && state.composerKey === submissionComposerKey
        ) {
          state.threadId = targetThreadId;
++    collaborationModeWidget?.select(targetThreadId, started.thread);
 +    contextWidget.select(targetThreadId);
 +    agentStatusToasts.read(targetThreadId);
 +    skillPicker.refresh();
@@ -970,24 +1035,29 @@
        clearThreadActivity(targetThreadId);
      }
      refreshThreads();
++    if (startsNewThread && collaborationModeForTurn) collaborationModeWidget?.confirmNew(targetThreadId, collaborationModeForTurn);
 +    const targetDraftRevision = state.composerDraftRevisions.get(targetComposerKey) ?? submissionDraftRevision;
-+    const clearedDraft = CodexComposerSubmission.clearConfirmedComposerDraft({
++    if (!preserveComposerDraft) {
++      const clearedDraft = CodexComposerSubmission.clearConfirmedComposerDraft({
 +      drafts: state.composerDrafts, revisions: state.composerDraftRevisions, key: targetComposerKey,
 +      sentText: draftText, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision, accepted: true,
-+    });
-+    if (clearedDraft && CodexComposerSubmission.shouldClearConfirmedComposerText({
++      });
++      if (clearedDraft && CodexComposerSubmission.shouldClearConfirmedComposerText({
 +      accepted: true, key: targetComposerKey, currentKey: state.composerKey, sentText: draftText,
 +      currentText: ui.prompt.value, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision,
-+    })) {
++      })) {
 +      ui.prompt.value = "";
 +      resetPromptHistoryNavigation();
 +      updateComposerAction();
++      }
 +    }
 +    state.pendingComposerSubmissions.delete(targetComposerKey);
 +    state.attachments = CodexComposerSubmission.settleSubmittedAttachments(state.attachments, attachments, true);
 +    CodexComposerSubmission.settleStoredSubmittedAttachments(state.composerAttachmentDrafts, targetComposerKey, attachments, true);
 +    renderAttachments();
++    return true;
    } catch (error) {
++    if (startsNewThread && collaborationModeForTurn) collaborationModeWidget?.rejectNew(collaborationModeForTurn, error);
      if (targetThreadId) {
        setCachedPendingUser(targetThreadId, null);
 @@ -5286,24 +5675,37 @@
@@ -995,26 +1065,28 @@
        }
      }
 +    const targetDraftRevision = state.composerDraftRevisions.get(targetComposerKey) ?? submissionDraftRevision;
-+    CodexComposerSubmission.restoreFailedComposerDraft({
++    if (!preserveComposerDraft) CodexComposerSubmission.restoreFailedComposerDraft({
 +      drafts: state.composerDrafts, revisions: state.composerDraftRevisions, key: targetComposerKey,
 +      sentText: draftText, sentRevision: submissionDraftRevision, currentRevision: targetDraftRevision,
 +      currentText: state.composerKey === targetComposerKey ? ui.prompt.value : "",
 +      isCurrentComposer: state.composerKey === targetComposerKey,
 +    });
 +    state.pendingComposerSubmissions.delete(targetComposerKey);
-+    if (state.composerKey === targetComposerKey && state.composerDrafts.has(targetComposerKey)) {
++    if (!preserveComposerDraft && state.composerKey === targetComposerKey && state.composerDrafts.has(targetComposerKey)) {
 +      ui.prompt.value = state.composerDrafts.get(targetComposerKey);
 +      ui.prompt.setSelectionRange?.(ui.prompt.value.length, ui.prompt.value.length);
 +      updateComposerAction();
 +    }
-+    const recoveryAttachments = state.composerKey === targetComposerKey
-+      ? state.attachments
-+      : state.composerAttachmentDrafts.get(targetComposerKey) || [];
-+    const restoredAttachments = CodexComposerSubmission.restoreFailedSubmittedAttachments(recoveryAttachments, attachments);
-+    if (state.composerKey === targetComposerKey) {
-+      state.attachments = restoredAttachments;
-+      renderAttachments();
-+    } else if (restoredAttachments.length) state.composerAttachmentDrafts.set(targetComposerKey, restoredAttachments);
++    if (!preserveComposerDraft) {
++      const recoveryAttachments = state.composerKey === targetComposerKey
++        ? state.attachments
++        : state.composerAttachmentDrafts.get(targetComposerKey) || [];
++      const restoredAttachments = CodexComposerSubmission.restoreFailedSubmittedAttachments(recoveryAttachments, attachments);
++      if (state.composerKey === targetComposerKey) {
++        state.attachments = restoredAttachments;
++        renderAttachments();
++      } else if (restoredAttachments.length) state.composerAttachmentDrafts.set(targetComposerKey, restoredAttachments);
++    }
      if (selectionId === state.selectionId) {
        pendingNode.remove();
        if (state.pendingUser?.id === pendingId) state.pendingUser = null;
@@ -1035,6 +1107,7 @@
 -      }
        notice(`Background turn failed: ${error.message}`);
      }
++    return false;
    } finally {
 @@ -5590,9 +5992,9 @@
    renderInputMessage(request, "agent", `${progress}${inputQuestionText(question)}`);
@@ -1087,6 +1160,9 @@
  }
  
 +let skillPicker = null;
++let collaborationModeWidget = null;
++let planImplementWidget = null;
++let sessionProcessesWidget = null;
 +let queueWidget = null;
 +let questionsWidget = null;
 +let soundNotifications = null;
@@ -1118,6 +1194,7 @@
 +          || state.liveThreadStatuses.get(thread.id)?.type === "active" || thread.status?.type === "active"));
 +    },
 +    isReady: () => state.ready,
++    selectedThreadId: () => state.threadId,
 +    validateRemoval: async (threadId) => {
 +      if (!state.ready || !threadId) return false;
 +      // Lista las dos secciones: la eliminación en cascada también puede alcanzar hijos archivados.
@@ -1223,6 +1300,48 @@
 +    cwdInput: ui.cwd,
 +  });
 +  skillPicker.mount(ui.composer.querySelector(".composer-tools"));
++  collaborationModeWidget = createCollaborationModeWidget({
++    rpc,
++    getThreadId: () => state.threadId,
++    isReady: () => state.ready,
++    getThread: () => cachedThread(state.threadId, false)?.thread || state.threads.find((thread) => thread.id === state.threadId),
++    getSettings: () => effectiveChatSettings(currentChatSettings()),
++    isTurnActive: (threadId) => state.activeTurns.has(threadId) || selectedThreadBusy(),
++    showNotice: notice,
++  });
++  collaborationModeWidget.mount(ui.composer.querySelector(".composer-tools"));
++  planImplementWidget = createPlanImplementWidget({
++    messages: ui.messages,
++    getThreadId: () => state.threadId,
++    getThread: () => cachedThread(state.threadId, false)?.thread,
++    getPlanEntries: () => {
++      const thread = cachedThread(state.threadId, false)?.thread;
++      if (thread?.turns?.length) return thread.turns.flatMap((turn) => (turn.items || [])
++        .filter((item) => ["userMessage", "agentMessage", "plan"].includes(item.type))
++        .map((item) => ({ role: item.type === "plan" && turn.status === "completed" ? "plan" : item.type === "agentMessage" ? "assistant" : "user",
++          content: item.text || "", threadId: state.threadId, turnId: turn.id, itemId: item.id })));
++      return [...state.items.values()].filter((entry) => entry.kind === "message" && entry.threadId === state.threadId)
++        .map((entry) => ({ role: entry.role === "agent" ? "assistant" : entry.role, content: entry.text }));
++    },
++    rpc,
++    isReady: () => state.ready,
++    isReadOnly: () => threadSubagentsWidget.isReadOnly(),
++    isBusy: () => selectedThreadBusy() || selectedThreadSubmitting() || state.uploading,
++    ensureDefaultMode: (threadId) => collaborationModeWidget.setMode(threadId, "default"),
++    submitPrompt: (source) => submitPrompt({ preventDefault() {} }, source),
++    showNotice: notice,
++  });
++  planImplementWidget.mount(ui.messages.parentElement);
++  planImplementWidget.mountCompact(ui.composer.querySelector(".composer-tools"));
++  sessionProcessesWidget = createSessionProcessesWidget({
++    rpc,
++    getThreadId: () => state.threadId,
++    getThread: () => cachedThread(state.threadId, false)?.thread,
++    isReady: () => state.ready,
++    isReadOnly: () => threadSubagentsWidget.isReadOnly(),
++    showNotice: notice,
++  });
++  sessionProcessesWidget.mount(ui.composer.querySelector(".composer-tools"));
 +  queueWidget = createQueueWidget({
 +    rpc,
 +    getThreadId: () => state.threadId,

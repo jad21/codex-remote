@@ -82,10 +82,69 @@ function placeComposerAttachment(modelStatus, fileInput) {
   if (!modelStatus || !attachment) return;
   const skills = modelStatus.querySelector('.skill-picker');
   if (skills) skills.after(attachment);
-  else modelStatus.insertBefore(attachment, modelStatus.querySelector('.context-indicator') || null);
+  else modelStatus.insertBefore(attachment, modelStatus.querySelector('.submission-control, .context-indicator') || null);
 }
 
 if (typeof module !== 'undefined') Object.assign(module.exports, { syncComposerSelector, applyComposerSelection, placeComposerAttachment });
+
+// El orden del DOM coincide con el visual y con la navegación por teclado.
+function orderComposerSubmission(container) {
+  const group = container?.querySelector('.submission-control');
+  const send = group?.querySelector('#send');
+  const enqueue = group?.querySelector('#enqueue-message');
+  if (send && enqueue) group.insertBefore(enqueue, send);
+}
+
+// Objetivo: esperar la confirmación del teclado antes de procesar un toque de envío o cola.
+function mountComposerImeSubmit({ composer, prompt, getComposerKey, report = () => {} }) {
+  if (!composer || !prompt || typeof getComposerKey !== 'function') return;
+  let composing = false;
+  let settling = false;
+  let pending = null;
+  let replaying = false;
+  let quietTimer = null;
+  let timeout = null;
+  function cancel() {
+    pending = null;
+    if (quietTimer !== null) clearTimeout(quietTimer);
+    if (timeout !== null) clearTimeout(timeout);
+    quietTimer = null;
+    timeout = null;
+    settling = false;
+  }
+  function settle() {
+    if (quietTimer !== null) clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => {
+      quietTimer = null;
+      if (composing) return;
+      settling = false;
+      if (!pending) return;
+      const intent = pending;
+      cancel();
+      if (getComposerKey() !== intent.key) return;
+      if (!intent.button.isConnected || intent.button.disabled) { report('No se pudo enviar. El borrador se conserva.'); return; }
+      replaying = true;
+      try { composer.requestSubmit(intent.button); }
+      finally { replaying = false; }
+    }, 100);
+  }
+  prompt.addEventListener('compositionstart', () => { composing = true; });
+  prompt.addEventListener('compositionend', () => { composing = false; settling = true; settle(); });
+  prompt.addEventListener('input', () => { if (settling && !composing) settle(); });
+  composer.addEventListener('submit', (event) => {
+    const button = event.submitter;
+    if (replaying || !button || !['send', 'enqueue-message'].includes(button.id)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (pending) return;
+    pending = { key: getComposerKey(), button };
+    settling = true;
+    timeout = setTimeout(() => { cancel(); report('El teclado no confirmó el texto. Intenta enviar nuevamente; el borrador se conserva.'); }, 2500);
+    if (composing) prompt.blur();
+    else settle();
+  }, true);
+  document.addEventListener('conversation-selection-changed', cancel);
+}
 
 // Crea selectores nativos sobre el modelo y razonamiento para permitir selección táctil.
 function mountComposerSelectors(doc) {
@@ -124,6 +183,12 @@ function mountComposerSelectors(doc) {
   mountComposerSelectors(document);
   const prompt = document.getElementById('prompt');
   const fileInput = document.getElementById('file-input');
+  orderComposerSubmission(composer);
+  if (prompt) mountComposerImeSubmit({
+    composer, prompt,
+    getComposerKey: () => { try { return state.composerKey; } catch (_) { return null; } },
+    report: message => { if (typeof notice === 'function') notice(message); },
+  });
   if (prompt) mountComposerPaste({
     composer,
     prompt,
@@ -132,7 +197,7 @@ function mountComposerSelectors(doc) {
   });
   if (!toggle) return;
   const modelStatus = document.getElementById('selected-model-status');
-  placeComposerAttachment(modelStatus, fileInput);
+  placeComposerAttachment(composer.querySelector('.composer-tools'), fileInput);
   const slot = document.createElement('span');
   slot.className = 'composer-fold-slot';
   slot.append(toggle);

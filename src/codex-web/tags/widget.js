@@ -13,8 +13,9 @@ const tagsWidget = (() => {
   const filterPanel = document.createElement('div');
   filterPanel.className = 'tag-filter-panel';
   toolbar.append(filterPanel);
-  const viewControls = sidebar.querySelector('.thread-view-controls');
-  if (viewControls) viewControls.after(toolbar); else sidebar.prepend(toolbar);
+  // El filtro se configura dentro de buscar, sin duplicar controles en el menú.
+  document.getElementById('search-form')?.append(toolbar);
+  const searchResults = document.getElementById('search-results');
 
   const dialog = document.createElement('dialog');
   dialog.className = 'tag-editor-dialog';
@@ -120,7 +121,22 @@ const tagsWidget = (() => {
     document.querySelectorAll('.thread-row[data-thread-id]').forEach((row) => decorateRow(
       row, row.dataset.threadId, row.dataset.selected === 'true' ? row.dataset.threadId : null, row.dataset.tagsBaseHidden === 'true',
     ));
+    renderSearchResults();
   }
+
+  // Los resultados del buscador también respetan la selección persistida de tags.
+  function renderSearchResults() {
+    if (!searchResults) return;
+    const filter = preferences.filter();
+    for (const row of searchResults.children) {
+      const href = row.querySelector('a[href]')?.getAttribute('href');
+      let threadId = null;
+      try { const url = new URL(href, window.location.href); threadId = threadNavigationDomain.threadIdFromLocation(url.pathname, url.search); } catch (_) { /* Resultado sin ruta identificable. */ }
+      const active = filter.tagIds.length > 0 || filter.untagged;
+      row.hidden = Boolean(active && (!threadId || !model.matchesTagFilter(threadId, state.snapshot, filter)));
+    }
+  }
+  if (searchResults) new MutationObserver(renderSearchResults).observe(searchResults, { childList: true });
 
   function decorateRow(row, threadId, selectedThreadId = null, baseHidden = row.dataset.tagsBaseHidden === 'true') {
     row.dataset.threadId = threadId;
@@ -206,10 +222,15 @@ const tagsWidget = (() => {
         const unavailableMessage = 'Conectando acciones de conversación.';
         button._conversationHold = globalThis.bindHoldAction(button, {
           menu: actions, label, description, enabled: false, unavailableMessage,
-          run: () => runConversationAction(threadId, action),
+          run: async ({ isCurrent }) => {
+            await runConversationAction(threadId, action, isCurrent);
+            if (action === 'close') actions.open = false;
+          },
         });
         return button;
       }
+      addHoldAction('close', 'Cerrar', 'Mantén pulsado 3 segundos para interrumpir el turno activo y liberar la conversación de esta conexión sin borrarla ni archivarla.',
+        'M4 4h12v16H4zM12 12h8m-3-3 3 3-3 3');
       addHoldAction('archive', 'Archivar', 'Mantén pulsado 3 segundos para archivar esta conversación.',
         'M4 5h16v14H4zM3 5V3h18v2M9 10h6');
       addHoldAction('delete', 'Borrar', 'Borra permanentemente esta conversación y sus conversaciones descendientes. Mantén pulsado 3 segundos.',
@@ -248,14 +269,15 @@ const tagsWidget = (() => {
       ? 'No disponible mientras esta conversación o un descendiente siga activo.'
       : '';
     const offlineReason = state.conversationActions && state.conversationActions.isReady?.() === false
-      ? 'Conéctate al daemon para archivar o borrar.'
+      ? 'Conéctate al daemon para ejecutar acciones.'
       : '';
-    for (const action of ['archive', 'delete']) {
+    for (const action of ['close', 'archive', 'delete']) {
       const button = actions.querySelector(`[data-action="${action}"]`);
       if (!button?._conversationHold) continue;
-      button.setAttribute('aria-label', `${action === 'archive' ? 'Archivar' : 'Borrar'} conversación ${title}`);
-      button._conversationHold.setAvailability(Boolean(state.conversationActions) && !activeReason && !offlineReason,
-        activeReason || offlineReason || 'Conectando acciones de conversación.');
+      button.setAttribute('aria-label', `${action === 'close' ? 'Cerrar' : action === 'archive' ? 'Archivar' : 'Borrar'} conversación ${title}`);
+      const unavailable = (action === 'close' ? '' : activeReason) || offlineReason;
+      button._conversationHold.setAvailability(Boolean(state.conversationActions) && !unavailable,
+        unavailable || 'Conectando acciones de conversación.');
     }
   }
 
@@ -413,19 +435,33 @@ const tagsWidget = (() => {
   }
 
   // Objetivo: enviar solo acciones sostenidas y confirmadas por app-server; los errores no se reintentan.
-  async function runConversationAction(threadId, action) {
+  async function runConversationAction(threadId, action, isIntentCurrent = () => true) {
     const integration = state.conversationActions;
     if (!integration?.rpc) throw new Error('El transporte de acciones todavía no está disponible.');
+    const selectionAtStart = integration.selectedThreadId?.();
+    const intentIsCurrent = () => isIntentCurrent()
+      && selectionAtStart === integration.selectedThreadId?.();
+    if (!intentIsCurrent()) throw new Error('La conversación o el menú cambió; no se envió la acción.');
     if (integration.isReady?.() === false) throw new Error('El daemon está desconectado; no se envió la acción.');
-    if (integration.isActive?.(threadId)) throw new Error('No se puede modificar una conversación activa.');
-    const safeToModify = await integration.validateRemoval?.(threadId, action);
+    if (action !== 'close' && integration.isActive?.(threadId)) throw new Error('No se puede modificar una conversación activa.');
+    if (action === 'close') await globalThis.interruptConversationBeforeClose({ threadId, rpc: integration.rpc, isCurrent: intentIsCurrent });
+    const safeToModify = action === 'close' ? true : await integration.validateRemoval?.(threadId, action);
+    if (!intentIsCurrent()) throw new Error('La conversación o el menú cambió durante la comprobación; no se envió la acción.');
     if (safeToModify !== true) throw new Error('No se pudo confirmar el estado completo de la conversación y sus descendientes; no se ejecutó la acción.');
     if (integration.isReady?.() === false) throw new Error('El daemon se desconectó antes de enviar la acción.');
-    if (integration.isActive?.(threadId)) throw new Error('La conversación o un descendiente pasó a estar activo; no se ejecutó la acción.');
+    if (action !== 'close' && integration.isActive?.(threadId)) throw new Error('La conversación o un descendiente pasó a estar activo; no se ejecutó la acción.');
     const request = globalThis.createConversationActionRequest(action, threadId);
     // No se intercala ningún await entre la comprobación final del socket y la mutación.
     try {
-      await integration.rpc(request.method, request.params);
+      const response = await integration.rpc(request.method, request.params);
+      if (action === 'close') {
+        if (!['unsubscribed', 'notSubscribed', 'notLoaded'].includes(response?.status)) throw new Error('El daemon no confirmó el cierre de esta conexión.');
+        // Consultar el estado real: otra conexión puede mantener el hilo cargado.
+        const snapshot = await integration.rpc('thread/read', { threadId, includeTurns: false });
+        const status = snapshot?.thread?.id === threadId ? snapshot.thread.status : null;
+        if (!['notLoaded', 'idle', 'active', 'systemError'].includes(status?.type)) throw new Error('Se liberó la suscripción, pero no se pudo confirmar el estado actualizado.');
+        document.dispatchEvent(new CustomEvent('codex-web/thread-closed', { detail: { threadId, status } }));
+      }
       await integration.refreshThreads?.();
     } catch (error) {
       void integration.refreshThreads?.();
@@ -433,9 +469,9 @@ const tagsWidget = (() => {
     }
   }
 
-  function configureConversationActions({ rpc, isActive, isReady, validateRemoval, refreshThreads } = {}) {
+  function configureConversationActions({ rpc, isActive, isReady, selectedThreadId, validateRemoval, refreshThreads } = {}) {
     if (typeof rpc !== 'function') return false;
-    state.conversationActions = { rpc, isActive, isReady, validateRemoval, refreshThreads };
+    state.conversationActions = { rpc, isActive, isReady, selectedThreadId, validateRemoval, refreshThreads };
     renderRows();
     return true;
   }

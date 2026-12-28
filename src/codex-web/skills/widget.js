@@ -148,14 +148,8 @@ function createSkillPicker({ listSkills, getCwd, prompt, cwdInput }) {
   return {
     mount(parent) {
       if (!mounted) {
-        // Mantiene el selector junto al contexto sin añadir filas al escritor.
-        const modelStatus = document.getElementById('selected-model-status');
-        if (modelStatus) {
-          modelStatus.insertBefore(wrapper, modelStatus.querySelector('.context-indicator'));
-          const attachment = modelStatus.querySelector('.file-picker');
-          if (attachment) wrapper.after(attachment);
-        }
-        else parent.prepend(wrapper);
+        // La barra inferior agrupa Skills con el modo plan y los adjuntos.
+        parent.prepend(wrapper);
         mounted = true;
       }
       return wrapper;

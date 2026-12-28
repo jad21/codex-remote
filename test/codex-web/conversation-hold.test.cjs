@@ -76,7 +76,7 @@ test('failed operation reports error and is not automatically retried', async ()
   assert.equal(executions, 1);
 });
 
-// Objetivo: mapear únicamente archive/delete al RPC oficial y mantener el ID de fila sin cambios.
+// Objetivo: mapear cerrar, archivar y borrar a sus RPC oficiales sin alterar la sesión seleccionada.
 // Diagrama: tipo permitido + threadId → método protocolar exacto; entrada desconocida/vacía → error sin RPC.
 test('conversation actions produce only the confirmed app-server requests', () => {
   assert.deepEqual(createConversationActionRequest('archive', 'thread-a'), {
@@ -85,8 +85,33 @@ test('conversation actions produce only the confirmed app-server requests', () =
   assert.deepEqual(createConversationActionRequest('delete', 'thread-b'), {
     method: 'thread/delete', params: { threadId: 'thread-b' },
   });
+  assert.deepEqual(createConversationActionRequest('close', 'thread-c'), {
+    method: 'thread/unsubscribe', params: { threadId: 'thread-c' },
+  });
   assert.throws(() => createConversationActionRequest('purge-files', 'thread-a'), /unsupported conversation action/);
   assert.throws(() => createConversationActionRequest('delete', '  '), /threadId is required/);
+});
+
+// Objetivo: interrumpir el turno activo y esperar su finalización antes de liberar la suscripción.
+test('closing an active conversation waits for confirmed interruption', async () => {
+  const { interruptConversationBeforeClose } = require('../../src/codex-web/conversation-actions/hold.js');
+  const calls = [];
+  const snapshots = [{ status: 'inProgress', id: 'turn-1' }, { status: 'inProgress', id: 'turn-1' }, { status: 'interrupted', id: 'turn-1' }];
+  await interruptConversationBeforeClose({ threadId: 'thread-a', rpc: async (method, params) => {
+    calls.push({ method, params });
+    if (method === 'thread/turns/list') return { data: [snapshots.shift()] };
+    return {};
+  }, delay: async () => {}, isCurrent: () => true });
+  assert.deepEqual(calls.map(call => call.method), ['thread/turns/list', 'turn/interrupt', 'thread/turns/list', 'thread/turns/list']);
+  assert.deepEqual(calls[1].params, { threadId: 'thread-a', turnId: 'turn-1' });
+});
+
+// Objetivo: no liberar la sesión cuando el daemon rechaza la interrupción o cambia el turno.
+test('closing stops on interrupt failure or a replacement active turn', async () => {
+  const { interruptConversationBeforeClose } = require('../../src/codex-web/conversation-actions/hold.js');
+  const states = [{ id: 'old', status: 'inProgress' }, { id: 'new', status: 'inProgress' }];
+  await assert.rejects(interruptConversationBeforeClose({ threadId: 't', rpc: async method => method === 'thread/turns/list' ? { data: [states.shift()] } : {}, delay: async () => {}, isCurrent: () => true }), /turno.*cambió/i);
+  await assert.rejects(interruptConversationBeforeClose({ threadId: 't', rpc: async method => { if (method === 'turn/interrupt') throw new Error('rechazado'); return { data: [{ id: 'x', status: 'inProgress' }] }; }, delay: async () => {}, isCurrent: () => true }), /rechazado/);
 });
 
 // Objetivo: una acción sobre un padre se bloquea si cualquier descendiente conocido sigue activo.
@@ -136,4 +161,8 @@ test('complete inventory reads archived and unarchived roots and descendants', a
   assert.equal(requests.filter((params) => params.archived === false).length, 2);
   await assert.rejects(collectConversationInventory('root', async (params) =>
     'includedThreadIds' in params ? (params.archived ? { data: [] } : { data: [{ id: 'root' }] }) : { data: [{ id: 'child' }] }), /overlap/);
+  await assert.rejects(collectConversationInventory('root', async (params) =>
+    'includedThreadIds' in params
+      ? { data: params.archived ? [] : [{ id: 'root' }], nextCursor: params.archived ? null : 'unexpected' }
+      : { data: [] }), /unexpected cursor/);
 });

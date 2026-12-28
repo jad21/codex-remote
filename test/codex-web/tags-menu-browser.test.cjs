@@ -19,11 +19,15 @@ test('conversation actions show icons and labels for tags and both pin states', 
     await page.addStyleTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/style.css') });
     await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     await page.evaluate(() => { window.fetch = async () => new Response(JSON.stringify({ storeId: 'test', revision: 0, tags: [], assignments: {} })); });
+    await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/conversation-actions/hold.js') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/model.cjs') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/widget.js') });
     await page.evaluate(() => {
       const row = document.querySelector('.thread-row');
       const pin = row.querySelector('.thread-pin');
+      if (!pin) throw new Error('The rendered conversation row must contain its upstream pin control.');
+      tagsWidget.configureConversationActions({ rpc: async () => ({}), isReady: () => true,
+        selectedThreadId: () => null, isActive: () => false, validateRemoval: async () => true, refreshThreads: async () => {} });
       pin.addEventListener('click', () => { pin.setAttribute('aria-pressed', String(pin.getAttribute('aria-pressed') !== 'true')); tagsWidget.decorateRow(row, 'a', null); });
       tagsWidget.decorateRow(row, 'a', null);
     });
@@ -58,9 +62,14 @@ test('an open conversation menu stays above following rows and closes when anoth
     await page.addStyleTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/style.css') });
     await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     await page.evaluate(() => { window.fetch = async () => new Response(JSON.stringify({ storeId: 'test', revision: 0, tags: [], assignments: {} })); });
+    await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/conversation-actions/hold.js') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/model.cjs') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/widget.js') });
-    await page.evaluate(() => { document.querySelectorAll('.thread-row').forEach((row) => tagsWidget.decorateRow(row, row.dataset.threadId, null)); });
+    await page.evaluate(() => {
+      tagsWidget.configureConversationActions({ rpc: async () => ({}), isReady: () => true,
+        selectedThreadId: () => null, isActive: () => false, validateRemoval: async () => true, refreshThreads: async () => {} });
+      document.querySelectorAll('.thread-row').forEach((row) => tagsWidget.decorateRow(row, row.dataset.threadId, null));
+    });
     const first = page.locator('[data-thread-id="a"] .thread-row-actions');
     const second = page.locator('[data-thread-id="b"] .thread-row-actions');
     await first.locator('summary').click();

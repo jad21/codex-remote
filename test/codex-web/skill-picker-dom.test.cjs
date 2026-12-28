@@ -31,13 +31,14 @@ test('el selector se cierra al tocar fuera y conserva el borrador', () => {
   const code = fs.readFileSync(require.resolve('../../src/codex-web/skills/widget.js'), 'utf8');
   const create = vm.runInNewContext(`${code}\ncreateSkillPicker`, { document, skillCatalog });
   const picker = create({ listSkills: () => new Promise(() => {}), getCwd: () => '/test', prompt });
-  picker.mount(element('parent'));
+  const toolbar = element('parent');
+  picker.mount(toolbar);
   const button = nodes.find(node => node.className === 'skills-toggle');
   const panel = nodes.find(node => node.className === 'skills-panel');
-  // Objetivo: ubicar Skills junto al contexto manteniendo un nombre accesible para el icono.
-  // Flujo: montar → fila del modelo → Skills antes del indicador.
-  assert.equal(model.children[0].className, 'skill-picker');
-  assert.equal(model.children[1], model.context);
+  // Objetivo: colocar Skills en la barra inferior sin alterar el indicador de contexto.
+  // Flujo: montar → barra del compositor → nombre accesible.
+  assert.equal(toolbar.children[0].className, 'skill-picker');
+  assert.equal(model.children[0], model.context);
   assert.equal(button.attributes['aria-label'], 'Skills');
   button.listeners.click();
   assert.equal(panel.hidden, false);
