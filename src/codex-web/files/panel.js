@@ -176,6 +176,7 @@
   }
   async function closeAside() {
     if (!await confirmPendingChanges()) return;
+    panelState.openGeneration = (panelState.openGeneration || 0) + 1;
     panelState.dirty = false; panelState.file = null; aside.hidden = true;
     updateFileLocation();
     document.querySelector('.shell')?.classList.remove('workspace-aside-open');
@@ -296,12 +297,13 @@
   }
 
   async function openFile(path, line = 0, attachmentHref = '', threadID = '') {
-    if (!path.startsWith('/')) {
+    if (!threadID && !path.startsWith('/')) {
       const cwd = sessionCwd();
       if (!cwd) { setStatus('No se puede abrir esta ruta relativa: el directorio de la sesión no está disponible.'); return; }
       path = cwd.startsWith('/') ? `${cwd.replace(/\/$/, '')}/${path}` : path;
     }
     if (!await confirmPendingChanges()) return;
+    const generation = panelState.openGeneration = (panelState.openGeneration || 0) + 1;
     updateFileLocation(path, line, attachmentHref, threadID);
     panelState.selected = path; panelState.dirty = false; showAside('files');
     document.querySelector('.workspace-open')?.setAttribute('aria-expanded', 'true');
@@ -310,7 +312,10 @@
     const head = aside.querySelector('.workspace-file-name'); head.textContent = path;
     preview.replaceChildren(); setStatus('Abriendo archivo…');
     try {
-      const file = await api(threadID ? `/api/thread-files${query(path)}&threadId=${encodeURIComponent(threadID)}` : `/api/workspace/file${query(path)}`); panelState.file = file;
+      const file = await api(threadID ? `/api/thread-files${query(path)}&threadId=${encodeURIComponent(threadID)}` : `/api/workspace/file${query(path)}`);
+      if (generation !== panelState.openGeneration || (threadID && (typeof state === 'undefined' || state.threadId !== threadID))) return;
+      panelState.file = file;
+      if (threadID && typeof file.path === 'string' && file.path.startsWith('/')) updateFileLocation(file.path, line, '', threadID);
       const toolbar = document.createElement('div'); toolbar.className = 'workspace-file-tools';
       const edit = document.createElement('button'); edit.type = 'button'; edit.setAttribute('aria-label', 'Editar archivo'); edit.title = 'Editar archivo'; edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-.8L19 8.2 15.8 5 4.8 16zM14.5 6.3l3.2 3.2"/></svg>';
       const save = document.createElement('button'); save.type = 'button'; save.setAttribute('aria-label', 'Guardar archivo'); save.title = 'Guardar archivo'; save.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3zm3 0v6h8V3M8 21v-8h8v8"/></svg>'; save.disabled = true;
@@ -359,6 +364,7 @@
       if (line > 0 && !markdownMode) code.querySelector(`#workspace-line-${line}`)?.scrollIntoView({ block: 'center' });
       setStatus(file.readOnly ? 'Vista previa de solo lectura' : markdownMode ? 'Vista previa de Markdown' : markdownToggle ? 'Vista previa Markdown no disponible; se muestra el código fuente.' : 'Vista previa de texto');
     } catch (error) {
+      if (generation !== panelState.openGeneration) return;
       if (threadID) { preview.replaceChildren(); setStatus(`No se pudo abrir el archivo de la sesión: ${error.message}`); return; }
       if (attachmentHref) { await previewAttachment(path, attachmentHref); return; }
       const media = document.createElement('iframe'); media.className = 'workspace-media-preview'; media.title = `Vista previa de ${path}`;
@@ -486,6 +492,12 @@
   aside.querySelector('.workspace-close').addEventListener('click', () => openButton.setAttribute('aria-expanded', 'false'));
 
   document.addEventListener('click', (event) => {
+    const reference = event.target.closest?.('[data-file-reference]');
+    if (reference) {
+      const threadID = typeof state !== 'undefined' ? state.threadId : '';
+      if (threadID) { event.preventDefault(); void openFile(reference.dataset.fileReference, Number(reference.dataset.fileLine) || 0, '', threadID); }
+      return;
+    }
     const file = event.target.closest?.('.diff-file');
     if (file) { const path = file.textContent.trim(); if (path && !/[\r\n]/.test(path)) { event.preventDefault(); void openFile(path); } return; }
     const link = event.target.closest?.('a[href]'); if (!link) return;
@@ -495,7 +507,7 @@
       if (url.origin !== location.origin) return;
       if (url.pathname === '/api/files') {
         const path = url.searchParams.get('path'); if (path) { event.preventDefault(); const line = Number(url.searchParams.get('line')) || 0; void openFile(path, line); }
-      } else if (url.pathname.startsWith('/tmp/')) {
+      } else if (/^\/(?:tmp|home|root|Users)\//.test(url.pathname)) {
         const threadID = typeof state !== 'undefined' ? state.threadId : '';
         if (threadID) { event.preventDefault(); void openFile(decodeURIComponent(url.pathname), 0, '', threadID); }
       } else if (url.pathname === '/api/attachments') {
@@ -504,6 +516,46 @@
       }
     } catch {}
   }, true);
+  // Enlazar referencias de texto sin modificar su contenido ni tocar enlaces o bloques de código.
+  function linkFileReferences(bodies) {
+    const pattern = /(?<![\p{L}\p{N}_:/.-])(?:\/(?:tmp|home|root|Users)\/[^\s<>"'`]+|~\/[^\s<>"'`]+|\$HOME\/[^\s<>"'`]+|(?:\.{1,2}\/)?[\w@.-]+(?:\/[\w@.-]+)+(?::\d+(?::\d+)?)?|(?:README(?:\.[\w-]+)?|Makefile|LICENSE|\.gitignore|[\p{L}_][\p{L}\p{N}_-]*\.[\p{L}\p{N}_-]+)(?::\d+(?::\d+)?)?)/giu;
+    for (const body of bodies) {
+      const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+      const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
+      for (const text of texts) {
+        if (text.parentElement?.closest('a, pre, button, textarea, input, [data-file-reference]')) continue;
+        const original = text.nodeValue || ''; pattern.lastIndex = 0; let match; let cursor = 0; let fragment = null;
+        while ((match = pattern.exec(original))) {
+          let visible = match[0]; while (/[.,;!?)]$/.test(visible)) visible = visible.slice(0, -1);
+          if (!visible) continue;
+          const lineMatch = /:(\d+)(?::\d+)?$/.exec(visible);
+          const filePath = lineMatch ? visible.slice(0, lineMatch.index) : visible;
+          if (/(?:^|\/)\.env(?:\.|$)/i.test(filePath)) continue;
+          if (!filePath.includes('/') && /\.(?:com|org|net|edu|gov|io|dev|app|co)$/i.test(filePath)) continue;
+          if (!fragment) fragment = document.createDocumentFragment();
+          fragment.append(document.createTextNode(original.slice(cursor, match.index)));
+          const link = document.createElement('a'); link.href = '#'; link.className = 'workspace-reference'; link.dataset.fileReference = filePath;
+          if (lineMatch) link.dataset.fileLine = lineMatch[1];
+          link.setAttribute('aria-label', `Abrir archivo ${visible}`); link.textContent = visible; fragment.append(link);
+          cursor = match.index + visible.length;
+        }
+        if (fragment) { fragment.append(document.createTextNode(original.slice(cursor))); text.replaceWith(fragment); }
+      }
+    }
+  }
+  let referenceScanPending = false;
+  const pendingReferenceBodies = new Set();
+  const addReferenceBodies = (node) => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const body = node.closest?.('#messages .message.agent .body'); if (body) pendingReferenceBodies.add(body);
+    node.querySelectorAll?.('#messages .message.agent .body').forEach((item) => pendingReferenceBodies.add(item));
+  };
+  const scanReferences = () => { if (!referenceScanPending && pendingReferenceBodies.size) { referenceScanPending = true; queueMicrotask(() => { referenceScanPending = false; const bodies = [...pendingReferenceBodies]; pendingReferenceBodies.clear(); linkFileReferences(bodies); }); } };
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver((mutations) => { for (const mutation of mutations) { addReferenceBodies(mutation.target); mutation.addedNodes.forEach(addReferenceBodies); } scanReferences(); }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  document.querySelectorAll('#messages .message.agent .body').forEach((body) => pendingReferenceBodies.add(body));
+  scanReferences();
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !aside.hidden) closeAside(); });
   const syncThread = () => {
     const cwd = sessionCwd();

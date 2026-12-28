@@ -92,6 +92,87 @@ func TestThreadReferencedTempFile(t *testing.T) {
 	}
 }
 
+// Objetivo: admitir archivos del hogar sin ampliar el acceso a sistema o credenciales.
+// Flujo: hogar o temporal permitido → raíz correspondiente; ruta sensible o externa → rechazo.
+func TestThreadFileRootsAndSensitivePaths(t *testing.T) {
+	home, temp := "/home/fixture", "/tmp"
+	for _, tc := range []struct{ path, want string }{
+		{"/home/fixture/docs/nota.md", home}, {"/tmp/report.tsv", temp},
+		{"/etc/passwd", ""}, {"/home/other/nota.md", ""},
+		{"/home/fixture/.ssh/id_rsa", ""}, {"/home/fixture/.config/key", ""},
+		{"/home/fixture/.codex/auth.json", ""}, {"/home/fixture/.codex/skills/demo/SKILL.md", home},
+		{"/home/fixture/proyecto/.env", ""}, {"/tmp/.env.local", ""},
+	} {
+		if got := threadFileRoot(tc.path, home, temp); got != tc.want {
+			t.Errorf("%s: got %q want %q", tc.path, got, tc.want)
+		}
+	}
+}
+
+// Objetivo: reconocer referencias exactas sin autorizar prefijos de otros archivos.
+// Flujo: rutas absolutas, relativas y del hogar → coincidencia delimitada; prefijos → rechazo.
+func TestThreadFileReferences(t *testing.T) {
+	for _, tc := range []struct {
+		text, path string
+		want       bool
+	}{
+		{"ver /home/fixture/docs/nota.md:12", "/home/fixture/docs/nota.md", true},
+		{"archivo `~/docs/nota.md`", "/home/fixture/docs/nota.md", true},
+		{"archivo $HOME/docs/nota.md", "/home/fixture/docs/nota.md", true},
+		{"abrir docs/nota.md", "/home/fixture/docs/nota.md", true},
+		{"abrir /home/fixture/docs/nota.md.secret", "/home/fixture/docs/nota.md", false},
+		{"https://site.test/home/fixture/docs/nota.md", "/home/fixture/docs/nota.md", false},
+	} {
+		if got := threadFileReferenced(tc.text, tc.path, "/home/fixture", "/home/fixture"); got != tc.want {
+			t.Errorf("%q: got %v", tc.text, got)
+		}
+	}
+}
+
+// Objetivo: abrir archivos enlazados del hogar sin seguir enlaces hacia áreas sensibles.
+// Flujo: archivo del hogar → lectura; alias a credenciales → rechazo.
+func TestThreadReferencedHomeFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	file := filepath.Join(home, "doc.md")
+	if err := os.WriteFile(file, []byte("texto de prueba"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client := &fileClient{}
+	setLink := func(path string) {
+		client.result, _ = json.Marshal(map[string]any{"thread": map[string]any{"turns": []any{map[string]any{"items": []any{map[string]any{"type": "agentMessage", "text": "[documento](" + path + ")"}}}}}})
+	}
+	handler := filesHandler(t, config.Settings{WorkspaceRoot: t.TempDir()}, fileConnector{client})
+	setLink(file)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(file), nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "texto de prueba") {
+		t.Fatalf("home status=%d", response.Code)
+	}
+	client.result, _ = json.Marshal(map[string]any{"thread": map[string]any{"cwd": home, "turns": []any{map[string]any{"items": []any{map[string]any{"type": "agentMessage", "text": "ver doc.md:3"}}}}}})
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path=doc.md", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("relative home reference status=%d", response.Code)
+	}
+	if err := os.Mkdir(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "fixture"), []byte("fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(home, "alias.txt")
+	if err := os.Symlink(filepath.Join(home, ".ssh", "fixture"), alias); err != nil {
+		t.Fatal(err)
+	}
+	setLink(alias)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/thread-files?threadId=fixture&path="+url.QueryEscape(alias), nil))
+	if response.Code == http.StatusOK {
+		t.Fatal("symlink reached a sensitive directory")
+	}
+}
+
 // Objetivo: servir solo archivos regulares contenidos en el workspace y conservar inline/download.
 // Flujo: ruta permitida con sufijo de línea → contenido inline; ruta fuera de raíz → 403.
 func TestWorkspaceFileBoundaryAndDisposition(t *testing.T) {

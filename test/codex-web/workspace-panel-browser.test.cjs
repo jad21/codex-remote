@@ -47,8 +47,9 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     });
     await page.route('**/api/thread-files**', async (route) => {
       const url = new URL(route.request().url());
-      if (url.searchParams.get('threadId') !== 'fixture' || url.searchParams.get('path') !== '/tmp/report.tsv') return route.fulfill({ status: 403, json: { error: 'not linked' } });
-      return route.fulfill({ json: { path: '/tmp/report.tsv', content: 'pedido\testado\n', readOnly: true } });
+      const requested = url.searchParams.get('path');
+      if (url.searchParams.get('threadId') !== 'fixture' || !['/tmp/report.tsv', '/home/fixture/doc.md', 'src/main.go'].includes(requested)) return route.fulfill({ status: 403, json: { error: 'not linked' } });
+      return route.fulfill({ json: { path: requested === 'src/main.go' ? '/workspace/src/main.go' : requested, content: 'pedido\testado\n', readOnly: true } });
     });
     await page.route('**/api/attachments**', async (route) => {
       const url = new URL(route.request().url());
@@ -298,7 +299,35 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.locator('#temp-file').dispatchEvent('click');
     await page.waitForFunction(() => document.querySelector('.workspace-code')?.textContent.includes('pedido'));
     assert.equal(await page.getByRole('button', { name: 'Editar archivo' }).count(), 0);
+    // Objetivo: detectar rutas de texto sin modificar su contenido ni enlaces o bloques de código.
+    // Flujo: mensaje → rutas enlazadas; URL y bloque de código preservados.
+    await page.evaluate(() => {
+      const messages = document.createElement('div'); messages.id = 'messages';
+      messages.innerHTML = '<article class="message agent"><div class="body"><p>Abre /home/fixture/doc.md y <code>src/main.go:7</code>, también manual.pdf. Visita https://example.org/docs.</p><pre>echo /tmp/script.sh</pre><a href="https://example.org">existente</a></div></article>';
+      document.body.append(messages);
+    });
+    await page.waitForSelector('#messages [data-file-reference]', { timeout: 3000 });
+    const message = page.locator('#messages .body');
+    assert.equal(await message.textContent(), 'Abre /home/fixture/doc.md y src/main.go:7, también manual.pdf. Visita https://example.org/docs.echo /tmp/script.shexistente');
+    assert.equal(await page.locator('#messages [data-file-reference]').count(), 3);
+    assert.equal(await page.locator('#messages pre [data-file-reference]').count(), 0);
+    assert.equal(await page.locator('#messages a[href="https://example.org"]').count(), 1);
+    await page.locator('#messages [data-file-reference]').first().dispatchEvent('click');
+    await page.waitForFunction(() => new URL(location.href).searchParams.get('workspace_file') === '/home/fixture/doc.md');
+    await page.locator('.workspace-markdown').waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'Editar archivo' }).count(), 0);
+    await page.locator('#messages [data-file-reference="src/main.go"]').dispatchEvent('click');
+    await page.waitForFunction(() => new URL(location.href).searchParams.get('workspace_file') === '/workspace/src/main.go');
+    await page.locator('.workspace-code').waitFor({ state: 'visible' });
+    assert.equal(new URL(page.url()).searchParams.get('workspace_line'), '7');
     assert.equal(new URL(page.url()).searchParams.get('workspace_file_thread'), 'fixture');
+    // Objetivo: abrir un archivo del hogar enlazado por la sesión sin habilitar edición.
+    // Flujo: enlace del hogar → endpoint autenticado por sesión → lectura.
+    await page.evaluate(() => { const link = document.createElement('a'); link.id = 'home-file'; link.href = '/home/fixture/doc.md'; document.body.append(link); });
+    await page.locator('#home-file').dispatchEvent('click');
+    await page.waitForFunction(() => new URL(location.href).searchParams.get('workspace_file') === '/home/fixture/doc.md', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.querySelector('.workspace-code')?.textContent.includes('pedido'));
+    assert.equal(await page.getByRole('button', { name: 'Editar archivo' }).count(), 0);
     await page.close();
   }
 });
