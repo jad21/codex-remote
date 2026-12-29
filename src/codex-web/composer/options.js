@@ -11,7 +11,34 @@
   root.setAttribute('aria-label', 'Opciones de la respuesta');
   messages.parentElement.append(root);
 
-  // Solo un encabezado explícito seguido de alternativas identificadas constituye un menú.
+  // Una instrucción explícita de respuesta permite identificar alternativas nombradas sin encabezado.
+  function namedOptions(body) {
+    const blocks = [...body.children].filter(node => !node.matches('pre,blockquote'));
+    const lines = blocks.flatMap(node => node.tagName === 'P' ? (node.innerText || node.textContent).split('\n').map(line => line.trim()).filter(Boolean) : []);
+    const instruction = lines.at(-1) || '';
+    const match = instruction.match(/^respond(?:e|a|er)\s*:?\s*(\d+(?:\s*(?:,|o|y)\s*\d+)+)\s*[.!…]*$/i);
+    if (!match) return [];
+    const labels = match[1].match(/\d+/g) || [];
+    if (labels.length < 2 || labels.length > 9 || labels.some((label, i) => label !== String(i + 1))) return [];
+    const lastBlock = blocks.at(-1);
+    const list = lastBlock?.previousElementSibling;
+    if (lastBlock?.tagName === 'P' && list?.tagName === 'OL' && (!list.hasAttribute('type') || list.getAttribute('type') === '1') && (list.start || 1) === 1) {
+      const items = [...list.children].filter(node => node.tagName === 'LI');
+      if (items.length === labels.length && items.every((node, i) => (!node.hasAttribute('value') || node.value === i + 1) && node.textContent.trim())) {
+        return items.map((node, i) => ({ label: labels[i], text: node.textContent.trim() }));
+      }
+      return [];
+    }
+    const candidates = lines.slice(-labels.length - 1, -1);
+    if (candidates.length !== labels.length) return [];
+    const options = candidates.map((line, i) => {
+      const option = line.match(/^(?:[-•]\s*)?([^:]{1,60}):\s*(\S[\s\S]*)$/);
+      return option ? { label: labels[i], text: `${option[1].trim()}: ${option[2].trim()}` } : null;
+    });
+    return options.every(Boolean) ? options : [];
+  }
+
+  // El menú explícito conserva su formato original; el alternativo exige una instrucción inequívoca.
   function currentOptions() {
     const entries = messages.querySelectorAll('.message');
     const last = entries[entries.length - 1];
@@ -23,7 +50,7 @@
       const text = node.textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
       return text === 'menu de opciones' || text === 'menu de opciones:';
     });
-    if (!heading) return [];
+    if (!heading) return namedOptions(body);
     const alpha = (number, upper) => {
       let result = '';
       for (let n = number; n > 0; n = Math.floor((n - 1) / 26)) result = String.fromCharCode((n - 1) % 26 + (upper ? 65 : 97)) + result;

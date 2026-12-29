@@ -115,13 +115,25 @@ func workspaceTree(w http.ResponseWriter, r *http.Request, settings config.Setti
 	writeWorkspaceJSON(w, http.StatusOK, result)
 }
 
+// resolveWorkspaceFileLocation conserva nombres literales y solo retira ubicaciones si no existe el nombre completo.
+func resolveWorkspaceFileLocation(raw, root string) (string, int, string) {
+	path, status, message := resolveWorkspaceTarget(raw, root)
+	if status != http.StatusNotFound {
+		return path, status, message
+	}
+	if match := sourceLocationSuffix.FindStringSubmatch(raw); len(match) == 2 {
+		return resolveWorkspaceTarget(match[1], root)
+	}
+	return path, status, message
+}
+
 func workspaceFile(w http.ResponseWriter, r *http.Request, settings config.Settings) {
 	root, err := workspaceRoot(settings.WorkspaceRoot)
 	if err != nil {
 		fileError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	path, status, message := resolveWorkspaceTarget(r.URL.Query().Get("path"), root)
+	path, status, message := resolveWorkspaceFileLocation(r.URL.Query().Get("path"), root)
 	if status != 0 {
 		fileError(w, status, message)
 		return
@@ -145,7 +157,7 @@ func workspacePreview(w http.ResponseWriter, r *http.Request, settings config.Se
 		fileError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	path, status, message := resolveWorkspaceTarget(r.URL.Query().Get("path"), root)
+	path, status, message := resolveWorkspaceFileLocation(r.URL.Query().Get("path"), root)
 	if status != 0 {
 		fileError(w, status, message)
 		return
@@ -169,7 +181,7 @@ func saveWorkspaceFile(w http.ResponseWriter, r *http.Request, settings config.S
 		fileError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	path, status, message := resolveWorkspaceTarget(r.URL.Query().Get("path"), root)
+	path, status, message := resolveWorkspaceFileLocation(r.URL.Query().Get("path"), root)
 	if status != 0 {
 		fileError(w, status, message)
 		return

@@ -254,6 +254,7 @@
     try {
       const result = await api(`/api/workspace/tree${query(directory)}&repository=1`);
       panelState.root = result.root || panelState.root;
+      panelState.projectRoot = result.treeRoot || null; panelState.projectCwd = directory;
       installTree(result.entries || []);
       setStatus(`${result.entries?.length || 0} elementos${result.gitAvailable ? '' : ' · Git no disponible en esta carpeta'}`);
     } catch (error) { setStatus(`No se pudo cargar el árbol: ${error.message}`); }
@@ -322,6 +323,65 @@
       const code = document.createElement('pre'); code.className = 'workspace-code'; code.tabIndex = 0; code.setAttribute('aria-label', `Vista previa de ${path}`);
       const body = document.createElement('code'); body.className = `language-${extension(path)}`; renderCode(body, file.content, path); code.append(body);
       const editor = document.createElement('textarea'); editor.className = 'workspace-editor'; editor.hidden = true; editor.value = file.content; editor.setAttribute('aria-label', `Editar ${path}`);
+      // Objetivo: citar el archivo y la línea sin alterar ni enviar el borrador existente.
+      let selectedLine = Number.isSafeInteger(line) && line > 0 ? line : 0;
+      const selectedThread = typeof state !== 'undefined' ? state.threadId : '';
+      function prepareLineSelection() {
+        body.querySelectorAll('.workspace-line').forEach((row, index) => {
+          const number = row.querySelector('.workspace-line-number');
+          number.setAttribute('role', 'button'); number.setAttribute('tabindex', '0'); number.setAttribute('aria-label', `Seleccionar línea ${index + 1}`);
+          number.setAttribute('aria-pressed', String(selectedLine === index + 1)); row.classList.toggle('is-selected', selectedLine === index + 1);
+        });
+      }
+      const selectSourceLine = (target) => {
+        const number = target.closest?.('.workspace-line-number'); if (!number || !body.contains(number)) return;
+        const row = number.closest('.workspace-line'); selectedLine = Number(row.id.replace('workspace-line-', '')) || 0; prepareLineSelection();
+      };
+      code.addEventListener('click', (event) => selectSourceLine(event.target));
+      code.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('.workspace-line-number')) { event.preventDefault(); selectSourceLine(event.target); } });
+      prepareLineSelection();
+      async function fileReference() {
+        const currentThread = typeof state !== 'undefined' ? state.threadId : '';
+        if (!currentThread || currentThread !== selectedThread) throw new Error('Cambió la sesión; vuelve a abrir el archivo.');
+        const cwd = sessionCwd(); if (!cwd) throw new Error('No se conoce la raíz del proyecto.');
+        if (!panelState.projectRoot || panelState.projectCwd !== cwd) {
+          const result = await api(`/api/workspace/tree${query(cwd)}&repository=1`);
+          if (!result.treeRoot) throw new Error('No se pudo determinar la raíz del proyecto.');
+          panelState.projectRoot = result.treeRoot; panelState.projectCwd = cwd;
+        }
+        if (typeof state === 'undefined' || state.threadId !== selectedThread) throw new Error('Cambió la sesión; vuelve a abrir el archivo.');
+        const target = file.readOnly ? file.path : path;
+        const project = panelState.projectRoot.replace(/\/$/, '');
+        const relative = target.startsWith(`${project}/`) ? target.slice(project.length + 1) : target;
+        const activeLine = !editor.hidden ? editor.value.slice(0, editor.selectionStart).split('\n').length : selectedLine;
+        return `${relative}${activeLine > 0 ? `:${activeLine}` : ''}`;
+      }
+      const copyReference = document.createElement('button'); copyReference.type = 'button'; setGitIcon(copyReference, 'Copiar referencia de archivo', 'M8 8h11v12H8zM5 16H4V4h11v1');
+      const insertReference = document.createElement('button'); insertReference.type = 'button'; setGitIcon(insertReference, 'Insertar referencia en el escritor', 'M12 3v12m-4-4 4 4 4-4M4 18v3h16v-3');
+      async function copyText(value) {
+        if (navigator.clipboard?.writeText) { try { await navigator.clipboard.writeText(value); return; } catch {} }
+        // La alternativa mantiene el borrador intacto cuando la página usa HTTP.
+        const active = document.activeElement;
+        const field = document.createElement('textarea'); field.value = value; field.readOnly = true; field.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.append(field); field.focus(); field.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } finally { field.remove(); active?.focus?.({ preventScroll: true }); }
+        if (!copied) throw new Error('El portapapeles no está disponible en este navegador.');
+      }
+      copyReference.addEventListener('click', async () => {
+        try {
+          const reference = await fileReference();
+          await copyText(reference); setStatus('Referencia copiada.');
+        } catch (error) { setStatus(`No se pudo copiar: ${error.message}`); }
+      });
+      insertReference.addEventListener('click', async () => {
+        try {
+          const reference = await fileReference(); const prompt = document.getElementById('prompt');
+          if (!prompt || prompt.disabled || prompt.readOnly || (typeof threadSubagentsWidget !== 'undefined' && threadSubagentsWidget?.isReadOnly())) throw new Error('El escritor no está disponible para esta sesión.');
+          prompt.setRangeText(reference, prompt.selectionStart, prompt.selectionEnd, 'end'); prompt.dispatchEvent(new Event('input', { bubbles: true }));
+          setStatus('Referencia insertada en el escritor; no se ha enviado.');
+        } catch (error) { setStatus(`No se pudo insertar: ${error.message}`); }
+      });
       // Objetivo: permitir lectura con ajuste opcional y Markdown sin alterar el contenido fuente.
       const wrap = document.createElement('button'); wrap.type = 'button'; wrap.setAttribute('aria-label', 'Ajustar líneas'); wrap.title = 'Ajustar líneas'; wrap.setAttribute('aria-pressed', 'false'); wrap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h12a3 3 0 0 1 0 6h-3m2-2-2 2 2 2M4 14h4M4 18h4"/></svg>';
       wrap.addEventListener('click', () => { const active = wrap.getAttribute('aria-pressed') !== 'true'; wrap.setAttribute('aria-pressed', String(active)); wrap.setAttribute('aria-label', active ? 'Desplazamiento horizontal' : 'Ajustar líneas'); wrap.title = wrap.getAttribute('aria-label'); code.classList.toggle('is-wrapped', active); editor.classList.toggle('is-wrapped', active); });
@@ -349,12 +409,12 @@
       editor.addEventListener('input', () => { panelState.dirty = editor.value !== panelState.file?.content; save.disabled = !panelState.dirty; });
       panelState.saveCurrent = async () => {
         save.disabled = true; setStatus('Guardando…');
-        try { const saved = await api(`/api/workspace/file${query(path)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: editor.value, revision: panelState.file.revision }) }); panelState.file = { ...panelState.file, content: editor.value, revision: saved.revision }; panelState.dirty = false; renderCode(body, editor.value, path); editing = false; markdownMode = false; updateView(); setStatus('Guardado'); return true; }
+        try { const saved = await api(`/api/workspace/file${query(path)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: editor.value, revision: panelState.file.revision }) }); panelState.file = { ...panelState.file, content: editor.value, revision: saved.revision }; panelState.dirty = false; renderCode(body, editor.value, path); prepareLineSelection(); editing = false; markdownMode = false; updateView(); setStatus('Guardado'); return true; }
         catch (error) { save.disabled = false; setStatus(`No se pudo guardar: ${error.message}`); return false; }
       };
       save.addEventListener('click', () => { void panelState.saveCurrent(); });
       if (!file.readOnly) toolbar.append(edit, save);
-      toolbar.append(wrap); if (markdownToggle) toolbar.append(markdownToggle);
+      toolbar.append(wrap, copyReference, insertReference); if (markdownToggle) toolbar.append(markdownToggle);
       // Abrir Markdown como documento; conservar el código si el renderizador no está disponible.
       if (markdownToggle && typeof globalThis.CodexMarkdown?.renderInto === 'function') {
         globalThis.CodexMarkdown.renderInto(markdown, file.content);
@@ -506,10 +566,10 @@
       const url = new URL(link.href, location.href);
       if (url.origin !== location.origin) return;
       if (url.pathname === '/api/files') {
-        const path = url.searchParams.get('path'); if (path) { event.preventDefault(); const line = Number(url.searchParams.get('line')) || 0; void openFile(path, line); }
+        const path = url.searchParams.get('path'); if (path) { event.preventDefault(); const line = Number(url.searchParams.get('line')) || 0; const suffix = /:(\d+)(?::\d+)?$/.exec(path); const sourcePath = line > 0 && suffix && Number(suffix[1]) === line ? path.slice(0, suffix.index) : path; void openFile(sourcePath, line); }
       } else if (/^\/(?:tmp|home|root|Users)\//.test(url.pathname)) {
         const threadID = typeof state !== 'undefined' ? state.threadId : '';
-        if (threadID) { event.preventDefault(); void openFile(decodeURIComponent(url.pathname), 0, '', threadID); }
+        if (threadID) { event.preventDefault(); const path = decodeURIComponent(url.pathname); const suffix = /:(\d+)(?::\d+)?$/.exec(path); void openFile(suffix ? path.slice(0, suffix.index) : path, suffix ? Number(suffix[1]) : 0, '', threadID); }
       } else if (url.pathname === '/api/attachments') {
         const path = url.searchParams.get('path');
         if (path) { event.preventDefault(); void openFile(path, 0, url.href); }

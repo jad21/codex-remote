@@ -20,12 +20,14 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     let staged = false;
     let committed = false;
     let failCommit = false;
+    let lastFilePath = '';
     const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: width < 600, hasTouch: width < 600 });
     t.after(() => page.close());
     await page.route('http://workspace.test/', async (route) => route.fulfill({ body: '<html></html>', contentType: 'text/html' }));
     await page.goto('http://workspace.test/');
     await page.setContent(`<main><section class="topbar"><h1 id="thread-title">Fixture</h1></section><a id="file-link" href="/api/files?path=%2Fworkspace%2Fsrc%2Fmain.go">src/main.go</a><a id="attachment-image" href="/api/attachments?path=%2Fworkspace%2Fimage.png&amp;name=fixture.png">fixture.png</a><a id="attachment-download" href="/api/attachments?path=%2Fworkspace%2Fblob.bin&amp;name=blob.bin">blob.bin</a><a id="attachment-missing" href="/api/attachments?path=%2Fworkspace%2Fmissing.bin&amp;name=missing.bin">missing.bin</a></main><aside id="workspace-aside" class="workspace-aside" aria-label="Archivos y cambios" hidden><header class="workspace-aside-header"><h2 class="workspace-file-name">Archivos</h2><button class="workspace-close" aria-label="Cerrar panel">×</button></header><nav class="workspace-aside-tabs"><button data-workspace-tab="files">Archivos</button><button data-workspace-tab="changes">Cambios</button></nav><div class="workspace-aside-body workspace-files-view"><nav id="workspace-tree" class="workspace-tree"></nav><section class="workspace-preview"></section></div><section class="workspace-aside-body workspace-git-view" hidden><div class="workspace-changes"></div><footer class="workspace-commit-tools"><textarea class="workspace-commit-message"></textarea><button class="workspace-refresh">Actualizar</button><button class="workspace-commit" disabled>Crear commit</button></footer></section><p class="workspace-status"></p></aside><dialog id="workspace-unsaved-dialog"><button data-unsaved-action="save">Guardar</button><button data-unsaved-action="discard">Descartar</button><button data-unsaved-action="cancel">Cancelar</button></dialog>`);
     await page.evaluate(() => { const meta = document.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; document.head.append(meta); });
+    await page.evaluate(() => { const prompt = document.createElement('textarea'); prompt.id = 'prompt'; prompt.value = 'Borrador '; document.querySelector('main').append(prompt); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copiedReference = text; } } }); });
     await page.addStyleTag({ path: treeStyles });
     await page.addStyleTag({ path: panelStyles });
     await page.route('**/api/workspace/tree**', async (route) => {
@@ -35,11 +37,13 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
         : url.searchParams.get('path') === '/workspace/src'
         ? [{ name: 'main.go', path: 'src/main.go', directory: false, worktree: 'modified' }, { name: 'nested', path: 'src/nested', directory: true }]
         : [{ name: 'src', path: 'src', directory: true }, { name: 'new.go', path: 'new.go', directory: false, worktree: 'untracked' }];
-      await route.fulfill({ json: { root: '/workspace', entries, gitAvailable: true } });
+      await route.fulfill({ json: { root: '/workspace', treeRoot: '/workspace', entries, gitAvailable: true } });
     });
     await page.route('**/api/workspace/file**', async (route) => {
       if (route.request().method() === 'PUT') return route.fulfill({ json: { revision: 'revision-2' } });
       const requestedPath = new URL(route.request().url()).searchParams.get('path');
+      lastFilePath = requestedPath;
+      if (requestedPath.endsWith(':2')) return route.fulfill({ status: 404, json: { error: 'not found' } });
       if (requestedPath === '/workspace/README.md') return route.fulfill({ json: { path: 'README.md', content: '# Guía\n\n**Importante**\n\n<script>window.fixtureXss=1</script>\n\n' + 'palabra '.repeat(120), revision: 'markdown-1' } });
       if (requestedPath === '/workspace/image.png' || requestedPath === '/workspace/blob.bin' || requestedPath === '/workspace/missing.bin') return route.fulfill({ status: 415, json: { error: 'not editable' } });
       if (requestedPath === '/workspace/src/client.js') return route.fulfill({ json: { path: 'src/client.js', content: 'const message = "<script>"; // note\nconsole.log(message);', revision: 'revision-js' } });
@@ -150,6 +154,25 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.locator('.workspace-code').waitFor({ state: 'visible' });
     await page.locator('#file-link').dispatchEvent('click');
     await page.waitForSelector('.workspace-line-number');
+    // Objetivo: compartir una ubicación relativa sin borrar ni enviar el borrador.
+    // Flujo: seleccionar línea → copiar → insertar en el escritor.
+    await page.locator('.workspace-line-number').nth(1).click();
+    await page.getByRole('button', { name: 'Copiar referencia de archivo' }).click({ timeout: 3000 });
+    await page.waitForFunction(() => window.copiedReference === 'src/main.go:2');
+    // Objetivo: copiar también desde HTTP cuando Clipboard API no está disponible.
+    // Flujo: portapapeles moderno ausente → copia compatible → misma referencia.
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }); document.execCommand = (command) => { window.fallbackCopied = command === 'copy' ? document.activeElement.value : ''; return command === 'copy'; }; });
+    await page.getByRole('button', { name: 'Copiar referencia de archivo' }).click();
+    await page.waitForFunction(() => window.fallbackCopied === 'src/main.go:2');
+    await page.getByRole('button', { name: 'Insertar referencia en el escritor' }).click();
+    assert.equal(await page.locator('#prompt').inputValue(), 'Borrador src/main.go:2');
+    // Objetivo: abrir enlaces con ubicación de línea sin enviar el sufijo como nombre de archivo.
+    // Flujo: enlace archivo:2 → ruta base + línea seleccionada.
+    await page.evaluate(() => { const link = document.createElement('a'); link.id = 'line-file'; link.href = '/api/files?path=%2Fworkspace%2Fsrc%2Fmain.go%3A2&line=2'; document.body.append(link); });
+    await page.locator('#line-file').dispatchEvent('click');
+    await page.waitForFunction(() => new URL(location.href).searchParams.get('workspace_line') === '2');
+    await page.waitForFunction(() => document.querySelector('.workspace-status')?.textContent === 'Vista previa de texto');
+    assert.equal(lastFilePath, '/workspace/src/main.go');
     if (width < 600) {
       assert.equal(await page.locator('.workspace-tree').isVisible(), false, 'opening a file gives the mobile viewer space');
       assert.ok((await page.locator('.workspace-code').boundingBox()).width > width * .7, 'the file content is not squeezed into the divider');

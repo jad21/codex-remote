@@ -54,6 +54,23 @@ test('el último menú ofrece accesos directos y conserva el borrador', { timeou
     await page.evaluate(() => document.querySelector('#messages').insertAdjacentHTML('beforeend', '<article class="message agent"><div class="body"><h2>Menú de opciones</h2><ol><li>Única alternativa</li></ol></div></article>'));
     await page.getByRole('button', { name: 'Opción 1: Única alternativa' }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('.answer-options-shortcut button').count(), 1);
+    // Criterio: una pregunta con dos alternativas nombradas y respuesta 1 o 2 ofrece atajos sin encabezado.
+    // A[dos alternativas nombradas] --> B[Responde 1 o 2] --> C[atajos 1 y 2]
+    await page.evaluate(() => {
+      const article = document.createElement('article'); article.className = 'message agent';
+      const body = document.createElement('div'); body.className = 'body'; article.append(body); document.querySelector('#messages').append(article);
+      window.CodexMarkdown.renderInto(body, 'Julia necesita tu elección antes de implementar:\n\nWorker: Julia implementa y verifica el plan en este hilo.\n\nSupervisor: Julia coordina un único agente ejecutor y contrasta su trabajo.\n\nResponde 1 o 2.');
+    });
+    await page.getByRole('button', { name: 'Opción 1: Worker: Julia implementa y verifica el plan en este hilo.' }).waitFor({ state: 'visible' });
+    await page.locator('#prompt').fill('');
+    await page.getByRole('button', { name: /Opción 2: Supervisor:/ }).click();
+    assert.equal(await page.locator('#prompt').inputValue(), 'Supervisor: Julia coordina un único agente ejecutor y contrasta su trabajo.');
+    // Criterio: también se acepta una lista numerada sin encabezado si la respuesta pide esas mismas opciones.
+    // A[lista 1, 2] --> B[Responde 1 o 2] --> C[atajos]
+    await page.evaluate(() => document.querySelector('#messages').insertAdjacentHTML('beforeend', '<article class="message agent"><div class="body"><ol><li>Implementar aquí</li><li>Delegar la ejecución</li></ol><p>Responde 1 o 2.</p></div></article>'));
+    await page.getByRole('button', { name: 'Opción 2: Delegar la ejecución' }).waitFor({ state: 'visible' });
+    await page.evaluate(() => document.querySelector('#messages').insertAdjacentHTML('beforeend', '<article class="message agent"><div class="body"><p>Primero: explicación normal.</p><p>Segundo: otro dato.</p></div></article>'));
+    await page.waitForFunction(() => document.querySelector('.answer-options-shortcut')?.hidden === true);
     await page.close();
   }
 });

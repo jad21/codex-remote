@@ -141,3 +141,8 @@
 - Worker `/root/procesos_sesion`: finalizado. Julia revisó el alcance y solicitó corregir actualización de procesos posterior a eventos y reconciliación sin item de compactación; ambas correcciones y sus pruebas fueron incorporadas.
 - Validación independiente de Julia: suites unitarias de plan/procesos aprobadas, 10 pruebas Chromium de ambos controles aprobadas y paquetes Go `assets`/`websocket` aprobados; `git diff --check` limpio. Worker confirmó además 1/1 prueba Chromium de aplicación completa con daemon simulado.
 - No se reinició el servicio, no se ejecutó build frontend ni se modificaron conversaciones o procesos reales. La detención disponible interrumpe el turno completo, no un comando individual.
+
+### Corrección: terminales realmente en segundo plano
+
+- El esquema local del app-server anuncia `thread/backgroundTerminals/list` y `thread/backgroundTerminals/terminate`, con `threadId` y `processId`. La vista deja de inferir procesos de fondo a partir de `commandExecution` en curso y consulta la lista específica; solo muestra elementos confirmados por esa respuesta. La detención usa la operación específica y ya no interrumpe el turno completo.
+- El log se muestra únicamente si existe salida en el historial accesible del item; si no existe, se indica que no está disponible. La disponibilidad efectiva de estos RPC depende de la versión y capacidades del daemon conectado; un rechazo se comunica al usuario.

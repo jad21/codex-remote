@@ -56,6 +56,9 @@
 .workspace-reference { color: inherit; text-decoration: none; cursor: pointer; }
 .workspace-reference:hover, .workspace-reference:focus-visible { text-decoration: underline; }
 .workspace-line-number { display: inline-block; width: 3.5em; margin-right: 1em; color: var(--muted, #9ba1a8); text-align: right; user-select: none; }
+.workspace-line-number[role="button"] { cursor: pointer; }
+.workspace-line-number:focus-visible { outline: 2px solid var(--focus, #4b8bf4); outline-offset: 1px; }
+.workspace-line.is-selected { background: color-mix(in srgb, var(--focus, #4b8bf4) 18%, transparent); }
 .workspace-editor { display: block; resize: vertical; }
 .workspace-editor[hidden], .workspace-files-view[hidden], .workspace-git-view[hidden] { display: none; }
 .syntax-keyword { color: #c792ea; }.syntax-string { color: #c3e88d; }.syntax-comment { color: #8292a2; }.syntax-number { color: #f78c6c; }.syntax-function { color: #82aaff; }.syntax-property { color: #f07178; }.syntax-tag { color: #f07178; }

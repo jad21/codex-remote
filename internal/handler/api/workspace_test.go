@@ -110,6 +110,31 @@ func TestWorkspaceTreeAndConditionalTextEditing(t *testing.T) {
 	}
 }
 
+// Objetivo: resolver una ubicación de línea sin confundirla con un archivo real que contiene dos puntos.
+// Flujo: ruta con línea → archivo base; nombre literal existente → conservar nombre literal.
+func TestWorkspaceFileLocationSuffix(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "file.py"), []byte("base"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := filesHandler(t, config.Settings{WorkspaceRoot: root}, nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=file.py:24:3", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "base") {
+		t.Fatalf("line location status=%d body=%s", response.Code, response.Body.String())
+	}
+	if err := os.WriteFile(filepath.Join(root, "file.py:24"), []byte("literal"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=file.py:24", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "literal") {
+		t.Fatalf("literal path status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
 // Objetivo: distinguir la raíz inicial del repositorio de las carpetas hijas solicitadas.
 // Flujo: cwd anidado → raíz Git; expansión → contenido inmediato de la carpeta.
 func TestWorkspaceTreeRespectsNestedDirectory(t *testing.T) {
