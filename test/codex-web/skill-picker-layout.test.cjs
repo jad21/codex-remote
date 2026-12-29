@@ -18,7 +18,7 @@ test('skills picker stays within the viewport and selects an option', { timeout:
   for (const [width, height] of [[320, 568], [360, 450], [390, 844], [1280, 900]]) {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><main class="shell"><section class="chat"><div class="composer"><div id="selected-model-status" class="model-status"><span id="selected-model">GPT-6.1 Terra</span><span id="selected-reasoning">default</span><span class="context-indicator"></span></div><textarea id="prompt">Borrador</textarea><div class="composer-tools"></div></div></section></main>');
-    await page.addStyleTag({ content: read('vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ content: read('upstream/codex-web/static/style.css') });
     await page.addStyleTag({ content: read('src/codex-web/workspaces.css') });
     await page.addScriptTag({ content: read('src/codex-web/skills/catalog.cjs') });
     await page.addScriptTag({ content: read('src/codex-web/skills/widget.js') });

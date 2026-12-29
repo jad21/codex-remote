@@ -528,7 +528,7 @@ const file_codexweb_v1_tags_proto_rawDesc = "" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x17\n" +
 	"\atag_ids\x18\x02 \x03(\tR\x06tagIds\x12\x19\n" +
 	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x03R\brevisionBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\brevision\x18\x04 \x01(\x03R\brevisionBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_tags_proto_rawDescOnce sync.Once

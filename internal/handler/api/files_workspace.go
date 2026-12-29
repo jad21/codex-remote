@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 var sourceLocationSuffix = regexp.MustCompile(`^(.+?)(?::[0-9]+){1,2}$`)

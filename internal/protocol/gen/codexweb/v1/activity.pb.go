@@ -987,7 +987,7 @@ const file_codexweb_v1_activity_proto_rawDesc = "" +
 	"\bprogress\x18\x01 \x01(\v2\x1b.codexweb.v1.SearchProgressH\x00R\bprogress\x129\n" +
 	"\bresponse\x18\x02 \x01(\v2\x1b.codexweb.v1.SearchResponseH\x00R\bresponse\x12-\n" +
 	"\x05error\x18\x03 \x01(\v2\x15.codexweb.v1.ApiErrorH\x00R\x05errorB\b\n" +
-	"\x06recordBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x06recordBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_activity_proto_rawDescOnce sync.Once

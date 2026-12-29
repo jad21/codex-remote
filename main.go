@@ -6,7 +6,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/jad21/remoto/cmd/cli"
+	"github.com/jad21/codex-remote/cmd/cli"
 )
 
 func main() {

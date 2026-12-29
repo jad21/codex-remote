@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 // RegisterFiles attaches workspace, attachment, upload, and host-image handlers.

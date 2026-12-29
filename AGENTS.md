@@ -16,7 +16,7 @@
 
 ## Arquitectura y ejecución
 
-- La interfaz personalizada Codex Web vive en `src/codex-web/`, organizada por responsabilidades como `threads`, `agents`, `skills`, `context` y `composer`. Su distribución upstream está en `vendor/sjtrny-codex-web/`: mantén las personalizaciones en el dominio propio y no modifiques innecesariamente el proveedor.
+- La interfaz personalizada Codex Web vive en `src/codex-web/`, organizada por responsabilidades como `threads`, `agents`, `skills`, `context` y `composer`. Su distribución upstream está en `upstream/codex-web/`: mantén las personalizaciones en el dominio propio y no modifiques innecesariamente el proveedor.
 - `make codex-web` inicia Codex Web en el puerto 4176. Su app-server es el daemon compartido mediante el socket Unix de control de Codex; conserva ese daemon y las sesiones activas al actualizar la interfaz.
 - `make run` inicia Redex en el puerto 4175. Redex usa el puente local del puerto 4501, iniciado con `make daemon-bridge`, para conectarse al mismo daemon. No confundas ese puente con el app-server independiente de `make app-server`, que usa el puerto 4500.
 - `make codex` conecta la terminal al daemon compartido. `make unkernel` conserva el arranque de Unkernel; no elimines ni alteres sus datos o archivos al trabajar en las otras interfaces.

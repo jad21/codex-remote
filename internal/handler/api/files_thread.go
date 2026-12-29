@@ -13,8 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 var threadFileID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)

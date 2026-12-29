@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	wirews "github.com/jad21/codex-remote/internal/protocol/websocket"
 	"google.golang.org/protobuf/proto"
 
 	gorilla "github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 // BrowserConn serializes writes because one connection serves relay and shared events.

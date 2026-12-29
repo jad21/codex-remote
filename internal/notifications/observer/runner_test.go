@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	apiHandler "github.com/jad21/remoto/internal/handler/api"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/notifications/registrations"
+	apiHandler "github.com/jad21/codex-remote/internal/handler/api"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/notifications/registrations"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 

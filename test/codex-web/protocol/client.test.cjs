@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../../../src/codex-web/protocol');
 function loadClient(nativeFetch = async () => { throw new Error('native fetch fixture required'); }) {
   const context = { Uint8Array, ArrayBuffer, TextEncoder, TextDecoder, ReadableStream, Response, Headers, URL, Error, Math, Number, String, Object, JSON, fetch: nativeFetch, location: { href: 'http://localhost/' } };
   vm.createContext(context);
-  for (const filename of ['vendor/protobuf.min.js', 'generated/codex-web-proto.js', 'client.cjs']) {
+  for (const filename of ['third-party/protobuf.min.js', 'generated/codex-web-proto.js', 'client.cjs']) {
     vm.runInContext(fs.readFileSync(path.join(root, filename), 'utf8'), context, { filename });
   }
   return context.CodexWebProtocolClient;

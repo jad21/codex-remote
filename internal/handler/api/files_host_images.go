@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/service/daemon"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 )
 
 const maxHostImageBytes int64 = 10 << 20

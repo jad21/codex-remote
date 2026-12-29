@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/repository/soundpreferences"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/repository/soundpreferences"
 	"google.golang.org/protobuf/proto"
 )
 

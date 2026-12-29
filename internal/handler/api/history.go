@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/codex-remote/internal/protocol/stream"
 )
 
 func (s service) history(w http.ResponseWriter, r *http.Request) {

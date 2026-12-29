@@ -17,7 +17,7 @@ test('tag controls follow live light and dark theme colors on mobile and desktop
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     await page.setContent('<div class="tag-filter-panel"><input type="search" placeholder="Buscar tags"><label>Sin tags</label><button>Limpiar filtro</button></div><div class="thread-row-actions-panel"><button>Tags</button></div><div class="tag-editor-dialog"><input type="text"></div>');
-    await page.addStyleTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ path: path.resolve(__dirname, '../../upstream/codex-web/static/style.css') });
     await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     for (const theme of [light, dark]) {
       const actual = await page.evaluate((colors) => {

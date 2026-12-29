@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"github.com/jad21/remoto/internal/models"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/service/themes"
+	"github.com/jad21/codex-remote/internal/models"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/service/themes"
 )
 
 // RegisterThemePreferences exposes the shared preference without changing the catalog contract.

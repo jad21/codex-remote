@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"path/filepath"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/service/themes"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/service/themes"
 )
 
 func registerThemeCatalog(mux *http.ServeMux, customAssetDir string) {

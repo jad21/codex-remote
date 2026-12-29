@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package codexweb.v1;
-option go_package = "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1";
+option go_package = "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1";
 
 // Objetivo: intercambiar el código efímero sin cambiar el flujo de cookie/sesión.
 message AuthSessionRequest { string code = 1; }

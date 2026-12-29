@@ -6,8 +6,8 @@ const { chromium } = require('playwright');
 
 const panelModule = path.resolve(__dirname, '../../src/codex-web/files/panel.js');
 const panelStyles = path.resolve(__dirname, '../../src/codex-web/files/panel.css');
-const treeModule = path.resolve(__dirname, '../../src/codex-web/files/vendor/quercus-treeview.js');
-const treeStyles = path.resolve(__dirname, '../../src/codex-web/files/vendor/quercus-treeview.css');
+const treeModule = path.resolve(__dirname, '../../src/codex-web/files/third-party/quercus-treeview.js');
+const treeStyles = path.resolve(__dirname, '../../src/codex-web/files/third-party/quercus-treeview.css');
 
 // Objetivo: el aside permite explorar, guardar texto con revisión y gestionar cambios Git en ambos tamaños.
 // Flujo: abrir árbol → preview/edit/save → cambios → stage/diff → commit explícito.
@@ -70,7 +70,7 @@ test('workspace aside previews edits and stages files on mobile and desktop', as
     await page.route('**/api/git/commit', async (route) => { if (failCommit) return route.fulfill({ status: 409, json: { error: 'pre-commit rejected' } }); staged = false; committed = true; await route.fulfill({ json: { output: '[main abc123] fixture commit' } }); });
     await page.evaluate(() => { window.state = { threadId: 'fixture' }; window.cachedThread = () => ({ thread: { cwd: '/workspace' } }); window.openThread = async () => { window.threadOpened = true; }; window.beginNewThread = () => { window.newThreadOpened = true; }; });
     await page.addScriptTag({ path: treeModule });
-    await page.addScriptTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/vendor/markdown.js') });
+    await page.addScriptTag({ path: path.resolve(__dirname, '../../upstream/codex-web/static/third-party/markdown.js') });
     await page.addScriptTag({ path: panelModule });
     assert.equal(await page.locator('.workspace-open').getAttribute('aria-label'), 'Archivos del proyecto');
     assert.equal(await page.locator('.workspace-open').evaluate((node) => getComputedStyle(node).borderTopWidth), '0px');

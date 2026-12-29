@@ -441,7 +441,7 @@ const file_codexweb_v1_common_proto_rawDesc = "" +
 	"\x05Empty*:\n" +
 	"\bJsonNull\x12\x19\n" +
 	"\x15JSON_NULL_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fJSON_NULL_VALUE\x10\x01BFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x0fJSON_NULL_VALUE\x10\x01BLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_common_proto_rawDescOnce sync.Once

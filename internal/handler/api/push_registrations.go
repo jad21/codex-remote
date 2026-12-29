@@ -7,8 +7,8 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/notifications/registrations"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/notifications/registrations"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 

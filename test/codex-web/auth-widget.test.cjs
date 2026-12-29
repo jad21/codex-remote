@@ -56,7 +56,7 @@ test('logout is at the bottom of the session menu on mobile and desktop', () => 
   const root = path.resolve(__dirname, '../..');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(fs.existsSync);
   assert.ok(chrome, 'Chromium is required for layout verification');
-  const css = pathToFileURL(path.join(root, 'vendor/sjtrny-codex-web/static/style.css')).href;
+  const css = pathToFileURL(path.join(root, 'upstream/codex-web/static/style.css')).href;
   const ownCss = pathToFileURL(path.join(root, 'src/codex-web/workspaces.css')).href;
   const widget = fs.readFileSync(path.join(root, 'src/codex-web/auth/widget.js'), 'utf8');
   const html = `<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${css}"><link rel="stylesheet" href="${ownCss}"><main class="shell"><aside id="sidebar" class="sidebar open"><div class="brand">Sesiones</div><div id="sidebar-content" class="sidebar-content"><button>Nuevo chat</button><nav id="threads"><a href="#">Chat de prueba</a></nav></div></aside><section class="chat"></section></main><output id="result"></output><script>${widget}

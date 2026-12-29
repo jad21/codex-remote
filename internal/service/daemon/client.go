@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 // Endpoint aliases the shared app-server endpoint contract.

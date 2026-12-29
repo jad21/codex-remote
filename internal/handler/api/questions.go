@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
 )
 
 func (s service) threadQuestions(w http.ResponseWriter, r *http.Request) {

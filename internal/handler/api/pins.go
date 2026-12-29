@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/repository/pins"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/repository/pins"
 )
 
 const maxPinImportIDs = 10000

@@ -21,7 +21,7 @@ test('mobile title double tap opens editor without hijacking long-press or nativ
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><header class="topbar"><button id="menu">Chats</button><button id="thread-title" aria-expanded="false">Sesión larga</button><button id="settings-toggle" class="composer-settings">Configuración</button></header><form id="composer" class="composer"><div class="model-status">Modelo</div><textarea id="prompt"></textarea></form>');
-  await page.addStyleTag({ content: read('vendor/sjtrny-codex-web/static/style.css') });
+  await page.addStyleTag({ content: read('upstream/codex-web/static/style.css') });
   await page.addStyleTag({ content: read('src/codex-web/workspaces.css') });
   await page.addScriptTag({ content: read('src/codex-web/grouping.cjs') });
   await page.addScriptTag({ content: read('src/codex-web/threads/title.cjs') });

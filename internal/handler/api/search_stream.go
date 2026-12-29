@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/codex-remote/internal/protocol/stream"
 	"google.golang.org/protobuf/proto"
 )
 

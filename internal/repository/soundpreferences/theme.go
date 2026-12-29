@@ -5,7 +5,7 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 var themeID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)

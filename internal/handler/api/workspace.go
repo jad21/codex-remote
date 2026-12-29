@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 const maxEditableWorkspaceFile = 2 << 20

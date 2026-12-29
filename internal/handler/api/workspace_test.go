@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 // Objetivo: exponer un árbol contenido en el workspace y guardar texto solo frente a la revisión leída.

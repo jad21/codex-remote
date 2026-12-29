@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/models"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	wirews "github.com/jad21/remoto/internal/protocol/websocket"
-	"github.com/jad21/remoto/internal/service/daemon"
+	"github.com/jad21/codex-remote/internal/models"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/codex-remote/internal/protocol/websocket"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 	"google.golang.org/protobuf/proto"
 )
 

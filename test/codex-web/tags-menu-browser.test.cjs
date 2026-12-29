@@ -16,7 +16,7 @@ test('conversation actions show icons and labels for tags and both pin states', 
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: width === 390 });
     await page.setContent('<aside id="sidebar-content"><div class="thread-view-controls"></div></aside><nav id="threads"><div class="thread-row" data-thread-id="a"><a href="#"><span class="thread-heading"><strong>Sesión</strong></span></a><button class="thread-pin" aria-pressed="false" aria-label="Pin conversation: Sesión"><svg viewBox="0 0 24 24"><path d="M2 2h8"></path></svg></button></div></nav>');
-    await page.addStyleTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ path: path.resolve(__dirname, '../../upstream/codex-web/static/style.css') });
     await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     await page.evaluate(() => { window.fetch = async () => new Response(JSON.stringify({ storeId: 'test', revision: 0, tags: [], assignments: {} })); });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/conversation-actions/hold.js') });
@@ -59,7 +59,7 @@ test('an open conversation menu stays above following rows and closes when anoth
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: width === 390 });
     await page.setContent('<aside id="sidebar-content"><div class="thread-view-controls"></div><button id="outside">Fuera</button></aside><nav id="threads"><div class="thread-row" data-thread-id="a"><a href="#"><span class="thread-heading"><strong>Primera</strong></span></a><button class="thread-pin" aria-pressed="false"></button></div><div class="thread-row" data-thread-id="b"><a href="#"><span class="thread-heading"><strong>Segunda</strong></span></a><button class="thread-pin" aria-pressed="false"></button></div></nav>');
-    await page.addStyleTag({ path: path.resolve(__dirname, '../../vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ path: path.resolve(__dirname, '../../upstream/codex-web/static/style.css') });
     await page.addStyleTag({ path: path.resolve(__dirname, '../../src/codex-web/tags/tags.css') });
     await page.evaluate(() => { window.fetch = async () => new Response(JSON.stringify({ storeId: 'test', revision: 0, tags: [], assignments: {} })); });
     await page.addScriptTag({ path: path.resolve(__dirname, '../../src/codex-web/conversation-actions/hold.js') });

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
 	"google.golang.org/protobuf/proto"
 )
 

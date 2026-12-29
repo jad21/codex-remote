@@ -9,13 +9,13 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/jad21/remoto/internal/app"
-	"github.com/jad21/remoto/internal/auth"
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/notifications/fcm"
-	"github.com/jad21/remoto/internal/notifications/observer"
-	"github.com/jad21/remoto/internal/startup/access"
+	"github.com/jad21/codex-remote/internal/app"
+	"github.com/jad21/codex-remote/internal/auth"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/notifications/fcm"
+	"github.com/jad21/codex-remote/internal/notifications/observer"
+	"github.com/jad21/codex-remote/internal/startup/access"
 )
 
 // Run loads configuration, composes the service and serves until termination.

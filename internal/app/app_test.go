@@ -11,19 +11,32 @@ import (
 	"testing"
 
 	"github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/codex-remote/internal/protocol/websocket"
 	"google.golang.org/protobuf/proto"
 )
+
+// Objetivo: componer la app desde el módulo sin rutas locales de recursos.
+// Flujo: recursos omitidos → bundle e instrucciones embebidas → handler listo.
+func TestNewUsesEmbeddedResourcesAndInstructions(t *testing.T) {
+	root := t.TempDir()
+	_, err := New(Config{
+		DefaultCWD: root, WorkspaceRoot: root, UploadDir: t.TempDir(), UploadHostDir: root,
+		AppServerSocket: "/tmp/codex-remote-test.sock", Host: "127.0.0.1", Port: "0",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 // Objetivo: preservar la configuración pública entregada a la interfaz web.
 // Regla: configuración válida → HTTP 200 → contrato Protobuf con límites y rutas.
 func TestConfigEndpointPreservesBrowserContract(t *testing.T) {
 	server, err := New(Config{
-		StaticDir:        "../../vendor/sjtrny-codex-web/static",
+		StaticDir:        "../../upstream/codex-web/static",
 		CustomAssetDir:   "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace/project",
 		WorkspaceRoot:    "/workspace",
 		AppServerSocket:  "/tmp/codex.sock",
@@ -85,8 +98,8 @@ func TestConfigEndpointPreservesBrowserContract(t *testing.T) {
 // Flujo: URL websocket configurada → ready; socket ausente → unavailable y backend unix.
 func TestHealthEndpointPreservesBackendContract(t *testing.T) {
 	settings := Config{
-		StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(),
 		AppServerSocket: t.TempDir() + "/absent.sock", AppServerURL: "ws://127.0.0.1:1",
 	}
@@ -121,9 +134,9 @@ func TestHealthEndpointPreservesBackendContract(t *testing.T) {
 // Regla: recurso existente → mismo cuerpo y Content-Type detectable.
 func TestStaticResourcesRemainAvailable(t *testing.T) {
 	server, err := New(Config{
-		StaticDir:        "../../vendor/sjtrny-codex-web/static",
+		StaticDir:        "../../upstream/codex-web/static",
 		CustomAssetDir:   "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace",
 		AppServerSocket: "/tmp/codex.sock", UploadDir: t.TempDir(),
 		UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176",
@@ -159,8 +172,8 @@ func TestStaticResourcesRemainAvailable(t *testing.T) {
 // Flujo: ruta GET/solo POST → mismo status que GET → headers representativos y cuerpo vacío.
 func TestHeadMatchesGetRouteStatusAndSuppressesBody(t *testing.T) {
 	handler, err := New(Config{
-		StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace", AppServerURL: "ws://127.0.0.1:1",
 		UploadDir: t.TempDir(), UploadHostDir: "/workspace/uploads", AppServerSocket: "/tmp/not-used.sock",
 	})
@@ -209,8 +222,8 @@ func TestHeadMatchesGetRouteStatusAndSuppressesBody(t *testing.T) {
 func TestSoundPreferenceSurvivesApplicationReconstruction(t *testing.T) {
 	stateDir := t.TempDir()
 	settings := Config{
-		StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(), StateDir: stateDir,
 		AppServerURL: "ws://127.0.0.1:1", AppServerSocket: "/tmp/not-used.sock",
 	}
@@ -265,8 +278,8 @@ func TestKiRouterSupportsWebSocketUpgrade(t *testing.T) {
 	}))
 	defer backend.Close()
 	settings := Config{
-		StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace", AppServerURL: "ws" + strings.TrimPrefix(backend.URL, "http"),
 		UploadDir: t.TempDir(), UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176",
 	}

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
 )
 
 var errEnvelope = errors.New("invalid WebSocket JSON-RPC envelope")

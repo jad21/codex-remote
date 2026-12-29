@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 // Objetivo: el primer HTML oculta la aplicación y muestra el indicador antes de cargar scripts o estilos externos.
@@ -16,7 +16,7 @@ func TestStartupOverlayExistsBeforeApplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestSessionShortcutsInInitialHTML(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestPagedHistoryHydratesCollaborationMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestPinnedAdaptationIncludesProtobufTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")}
+	settings := config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")}
 	handler, err := New(settings)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestComposerSubmissionAssetIsServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, err := New(config.Settings{
-		StaticDir:      filepath.Join(root, "vendor/sjtrny-codex-web/static"),
+		StaticDir:      filepath.Join(root, "upstream/codex-web/static"),
 		CustomAssetDir: filepath.Join(root, "src/codex-web"),
 	})
 	if err != nil {
@@ -131,7 +131,7 @@ func TestComposerOptionsAssetIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestPinnedAdaptationRejectsUpstreamDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := os.ReadFile(filepath.Join(root, "vendor/sjtrny-codex-web/static/app.js"))
+	source, err := os.ReadFile(filepath.Join(root, "upstream/codex-web/static/app.js"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestCollaborationModeAssetsAreServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, err := New(config.Settings{
-		StaticDir:      filepath.Join(root, "vendor/sjtrny-codex-web/static"),
+		StaticDir:      filepath.Join(root, "upstream/codex-web/static"),
 		CustomAssetDir: filepath.Join(root, "src/codex-web"),
 	})
 	if err != nil {
@@ -224,7 +224,7 @@ func TestImplementPlanAssetsAndIntegrationAreServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, err := New(config.Settings{
-		StaticDir:      filepath.Join(root, "vendor/sjtrny-codex-web/static"),
+		StaticDir:      filepath.Join(root, "upstream/codex-web/static"),
 		CustomAssetDir: filepath.Join(root, "src/codex-web"),
 	})
 	if err != nil {

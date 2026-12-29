@@ -18,7 +18,7 @@ test('session sidebar occupies 97 percent on mobile and retains desktop width', 
   for (const width of [320, 390, 760, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><main class="shell"><button id="sidebar-scrim" class="sidebar-scrim" aria-label="Cerrar menú"></button><aside id="sidebar" class="sidebar open"><div class="brand"><a class="brand-home">Codex</a><button id="close-sidebar" class="close-sidebar" aria-label="Cerrar sesiones">×</button></div><div id="sidebar-content" class="sidebar-content"><nav id="threads">Conversación</nav></div></aside><section class="chat"></section></main>');
-    await page.addStyleTag({ content: read('vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ content: read('upstream/codex-web/static/style.css') });
     await page.addStyleTag({ content: read('src/codex-web/workspaces.css') });
     const sidebar = await page.locator('#sidebar').boundingBox();
     const expected = width <= 760 ? width * 0.97 : 260;

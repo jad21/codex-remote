@@ -40,7 +40,7 @@ npx --prefix test/codex-web playwright install chromium
 npm run --prefix test/codex-web test:browser
 ```
 
-Buf solo genera Go bajo `internal/protocol/gen/codexweb/v1/`. npm genera JavaScript bajo `src/codex-web/protocol/generated/`. El runtime browser se sirve desde `src/codex-web/protocol/vendor/`; no hace falta red en producción.
+Buf solo genera Go bajo `internal/protocol/gen/codexweb/v1/`. npm genera JavaScript bajo `src/codex-web/protocol/generated/`. El runtime browser se sirve desde `src/codex-web/protocol/third-party/`; no hace falta red en producción.
 
 ## Pruebas principales
 

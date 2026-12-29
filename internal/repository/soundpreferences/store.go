@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 	_ "github.com/mattn/go-sqlite3"
 )
 

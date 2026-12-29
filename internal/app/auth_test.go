@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )
@@ -24,8 +24,8 @@ import (
 // ```
 func TestAccessCodeProtectsApplicationRoutes(t *testing.T) {
 	settings := Config{
-		StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web",
-		InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md",
+		StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web",
+		InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md",
 		DefaultCWD:       "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(),
 		UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176", AccessCode: "000042",
 		StateDir: filepath.Join(t.TempDir(), "state"),
@@ -135,7 +135,7 @@ func TestAccessCodeProtectsApplicationRoutes(t *testing.T) {
 func TestPushRegistrationRequiresSessionAndSameOrigin(t *testing.T) {
 	// Objetivo: comprobar que el endpoint FCM solo muta tokens tras sesión válida y origen coincidente.
 	// Mermaid: flowchart LR; U[sin cookie] -->|401| X[denegar]; C[cookie válida] --> O{same-origin?}; O -->|no| F[403]; O -->|sí| P[alta/baja Protobuf 204]
-	settings := Config{StaticDir: "../../vendor/sjtrny-codex-web/static", CustomAssetDir: "../../src/codex-web", InstructionsPath: "../../vendor/sjtrny-codex-web/codex-web-instructions.md", DefaultCWD: "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(), UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176", AccessCode: "000042", StateDir: filepath.Join(t.TempDir(), "state")}
+	settings := Config{StaticDir: "../../upstream/codex-web/static", CustomAssetDir: "../../src/codex-web", InstructionsPath: "../../upstream/codex-web/codex-web-instructions.md", DefaultCWD: "/workspace", WorkspaceRoot: "/workspace", UploadDir: t.TempDir(), UploadHostDir: "/workspace/uploads", Host: "127.0.0.1", Port: "4176", AccessCode: "000042", StateDir: filepath.Join(t.TempDir(), "state")}
 	services, err := NewWithServices(settings)
 	if err != nil {
 		t.Fatal(err)

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 // Objetivo: comprobar que el HTML, el manifiesto y los tamaños servidos usan el icono propio.
@@ -20,7 +20,7 @@ func TestOwnBrandingServedByRealHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
+	handler, err := New(config.Settings{StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web")})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -118,7 +118,7 @@ const file_codexweb_v1_auth_proto_rawDesc = "" +
 	"\x12AuthSessionRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"%\n" +
 	"\x13AuthSessionResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02okBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x02ok\x18\x01 \x01(\bR\x02okBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_auth_proto_rawDescOnce sync.Once

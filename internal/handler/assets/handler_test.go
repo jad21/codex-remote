@@ -8,8 +8,43 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
+
+// Objetivo: servir los recursos incluidos cuando no hay checkout ni rutas locales configuradas.
+// Flujo: configuración de recursos vacía → distribución embebida → rutas públicas disponibles.
+func TestServesEmbeddedDistributionWithoutLocalPaths(t *testing.T) {
+	handler, err := New(config.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/static/style.css", "/codex-web/protocol/runtime.js"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusOK || response.Body.Len() == 0 {
+			t.Errorf("%s status=%d body size=%d", path, response.Code, response.Body.Len())
+		}
+	}
+}
+
+// Objetivo: mantener las URL upstream aunque el árbol distribuible renombre vendor a third-party.
+// Flujo: GET público /static/vendor → lectura segura desde third-party → mismo MIME y contenido.
+func TestPublicStaticVendorURLMapsToThirdPartyDirectory(t *testing.T) {
+	settings := fixture(t)
+	name := filepath.Join(settings.StaticDir, "third-party", "module.js")
+	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, []byte("third-party-module"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := fixtureHandler(settings)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/static/vendor/module.js", nil))
+	if response.Code != http.StatusOK || response.Body.String() != "third-party-module" || !strings.HasPrefix(response.Header().Get("Content-Type"), "text/javascript") {
+		t.Fatalf("status=%d type=%q body=%q", response.Code, response.Header().Get("Content-Type"), response.Body.String())
+	}
+}
 
 // Objetivo: conservar el index local adaptado y los nombres públicos de los recursos.
 // Flujo: GET index/app.js → se sirven las versiones propias y no los originales upstream.
@@ -125,10 +160,10 @@ func TestRegisterPreservesPWAAndStaticCacheContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"manifest.webmanifest":              `{"name":"Codex"}`,
-		"service-worker.js":                 "self.skipWaiting()",
-		"vendor/module-1234567890abcdef.js": "immutable-module",
-		"vendor/module.js":                  "mutable-module",
+		"manifest.webmanifest":                   `{"name":"Codex"}`,
+		"service-worker.js":                      "self.skipWaiting()",
+		"third-party/module-1234567890abcdef.js": "immutable-module",
+		"third-party/module.js":                  "mutable-module",
 	} {
 		path := filepath.Join(settings.StaticDir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

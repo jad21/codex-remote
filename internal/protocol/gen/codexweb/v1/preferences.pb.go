@@ -753,7 +753,7 @@ const file_codexweb_v1_preferences_proto_rawDesc = "" +
 	"\fUploadLimits\x12\x1b\n" +
 	"\tmax_bytes\x18\x01 \x01(\x04R\bmaxBytes\x12\x1b\n" +
 	"\tmax_files\x18\x02 \x01(\rR\bmaxFiles\x12&\n" +
-	"\x0fmax_total_bytes\x18\x03 \x01(\x04R\rmaxTotalBytesBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x0fmax_total_bytes\x18\x03 \x01(\x04R\rmaxTotalBytesBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_preferences_proto_rawDescOnce sync.Once

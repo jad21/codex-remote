@@ -1,0 +1,16 @@
+{
+  "name": "@jad21/codex-web-protocol",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned browser Protobuf codec toolchain for Codex Web",
+  "scripts": {
+    "generate": "pbjs -t static-module -w closure -r CodexWebProto --no-comments --path ../../../api/proto -o generated/codex-web-proto.js codexweb/v1/common.proto codexweb/v1/threads.proto codexweb/v1/activity.proto codexweb/v1/preferences.proto codexweb/v1/files.proto codexweb/v1/websocket.proto codexweb/v1/auth.proto codexweb/v1/tags.proto && sed -i 's/[[:space:]]*$//' generated/codex-web-proto.js && terser generated/codex-web-proto.js --compress --mangle --format comments=false -o generated/codex-web-proto.min.js"
+  },
+  "dependencies": {
+    "protobufjs": "8.8.1"
+  },
+  "devDependencies": {
+    "protobufjs-cli": "2.7.1",
+    "terser": "5.51.4"
+  }
+}

@@ -72,7 +72,7 @@ const file_codexweb_v1_notifications_proto_rawDesc = "" +
 	"\n" +
 	"\x1fcodexweb/v1/notifications.proto\x12\vcodexweb.v1\"(\n" +
 	"\x10PushRegistration\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05tokenBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x05token\x18\x01 \x01(\tR\x05tokenBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_notifications_proto_rawDescOnce sync.Once

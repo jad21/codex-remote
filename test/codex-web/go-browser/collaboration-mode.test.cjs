@@ -7,7 +7,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
-global.protobuf = require('../../../src/codex-web/protocol/vendor/protobuf.min.js');
+global.protobuf = require('../../../src/codex-web/protocol/third-party/protobuf.min.js');
 require('../../../src/codex-web/protocol/generated/codex-web-proto.js');
 require('../../../src/codex-web/protocol/client.cjs');
 const protocolClient = global.CodexWebProtocolClient;

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 type fixedToken string

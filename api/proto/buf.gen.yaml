@@ -5,4 +5,4 @@ plugins:
   - remote: buf.build/protocolbuffers/go:v1.36.12
     out: .
     opt:
-      - module=github.com/jad21/remoto
+      - module=github.com/jad21/codex-remote

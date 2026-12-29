@@ -15,7 +15,7 @@ import (
 	"syscall"
 
 	"github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/app"
+	"github.com/jad21/codex-remote/internal/app"
 )
 
 func main() {
@@ -31,8 +31,8 @@ func main() {
 	backend := httptest.NewServer(http.HandlerFunc(fakeAppServer))
 	defer backend.Close()
 	settings := app.Config{
-		StaticDir: filepath.Join(root, "vendor/sjtrny-codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web"),
-		InstructionsPath: filepath.Join(root, "vendor/sjtrny-codex-web/codex-web-instructions.md"),
+		StaticDir: filepath.Join(root, "upstream/codex-web/static"), CustomAssetDir: filepath.Join(root, "src/codex-web"),
+		InstructionsPath: filepath.Join(root, "upstream/codex-web/codex-web-instructions.md"),
 		DefaultCWD:       root, WorkspaceRoot: root, UploadDir: filepath.Join(temporary, "uploads"), UploadHostDir: filepath.Join(temporary, "visible"), StateDir: filepath.Join(temporary, "state"),
 		AppServerURL: "ws" + strings.TrimPrefix(backend.URL, "http"), Host: "127.0.0.1", Port: fixturePort(), HistoryChunkBytes: 1_000_000,
 		ChatDefaults:     map[string]string{"model": "gpt-6-astra", "effort": "medium", "serviceTier": "", "personality": "none", "summary": "auto", "approvalPolicy": "on-request", "permissions": ":workspace"},

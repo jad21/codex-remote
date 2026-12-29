@@ -11,21 +11,22 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jad21/codex-remote/internal/auth"
+	"github.com/jad21/codex-remote/internal/config"
+	apiHandler "github.com/jad21/codex-remote/internal/handler/api"
+	assetHandler "github.com/jad21/codex-remote/internal/handler/assets"
+	wsproxy "github.com/jad21/codex-remote/internal/handler/websocket"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/notifications/registrations"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/protocol/httpcompress"
+	"github.com/jad21/codex-remote/internal/repository/pins"
+	"github.com/jad21/codex-remote/internal/repository/soundpreferences"
+	"github.com/jad21/codex-remote/internal/repository/tags"
+	"github.com/jad21/codex-remote/internal/resources"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 	"github.com/jad21/ki"
-	"github.com/jad21/remoto/internal/auth"
-	"github.com/jad21/remoto/internal/config"
-	apiHandler "github.com/jad21/remoto/internal/handler/api"
-	assetHandler "github.com/jad21/remoto/internal/handler/assets"
-	wsproxy "github.com/jad21/remoto/internal/handler/websocket"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/notifications/registrations"
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/protocol/httpcompress"
-	"github.com/jad21/remoto/internal/repository/pins"
-	"github.com/jad21/remoto/internal/repository/soundpreferences"
-	"github.com/jad21/remoto/internal/repository/tags"
-	"github.com/jad21/remoto/internal/service/daemon"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -51,23 +52,19 @@ func New(settings Config) (http.Handler, error) {
 
 // NewWithServices composes HTTP handlers and returns the shared stores used by background workers.
 func NewWithServices(settings Config) (*Services, error) {
-	if strings.TrimSpace(settings.StaticDir) == "" {
-		return nil, errors.New("static directory is required")
-	}
-	if strings.TrimSpace(settings.CustomAssetDir) == "" {
-		settings.CustomAssetDir = "src/codex-web"
-	}
 	if !filepath.IsAbs(settings.WorkspaceRoot) || !filepath.IsAbs(settings.DefaultCWD) || !filepath.IsAbs(settings.UploadDir) {
 		return nil, errors.New("workspace and upload paths must be absolute")
-	}
-	if info, err := os.Stat(settings.StaticDir); err != nil || !info.IsDir() {
-		return nil, errors.New("static directory is unavailable")
 	}
 	assets, err := assetHandler.New(settings)
 	if err != nil {
 		return nil, err
 	}
-	instructions, err := os.ReadFile(settings.InstructionsPath)
+	var instructions []byte
+	if strings.TrimSpace(settings.InstructionsPath) == "" {
+		instructions, err = resources.Instructions()
+	} else {
+		instructions, err = os.ReadFile(settings.InstructionsPath)
+	}
 	if err != nil {
 		return nil, errors.New("Codex Web instructions are unavailable")
 	}

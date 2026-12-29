@@ -22,8 +22,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/notifications/registrations"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/notifications/registrations"
 )
 
 const (

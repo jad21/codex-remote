@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/jad21/remoto/internal/config"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	"github.com/jad21/remoto/internal/repository/pins"
-	"github.com/jad21/remoto/internal/repository/tags"
+	"github.com/jad21/codex-remote/internal/config"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/repository/pins"
+	"github.com/jad21/codex-remote/internal/repository/tags"
 	"google.golang.org/protobuf/proto"
 )
 

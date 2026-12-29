@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../../src/codex-web/protocol');
-global.protobuf = require(path.join(root, 'vendor/protobuf.min.js'));
+global.protobuf = require(path.join(root, 'third-party/protobuf.min.js'));
 vm.runInThisContext(fs.readFileSync(path.join(root, 'generated/codex-web-proto.js'), 'utf8'));
 vm.runInThisContext(fs.readFileSync(path.join(root, 'client.cjs'), 'utf8'));
 

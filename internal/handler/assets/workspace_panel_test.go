@@ -23,7 +23,7 @@ func TestWorkspacePanelInjectionAndAssetRoutes(t *testing.T) {
 	if customAssets["files/panel.js"] != "files/panel.js" || customAssets["files/panel.css"] != "files/panel.css" {
 		t.Fatalf("panel asset routes are incomplete: js=%q css=%q", customAssets["files/panel.js"], customAssets["files/panel.css"])
 	}
-	if customAssets["files/vendor/quercus-treeview.js"] != "files/vendor/quercus-treeview.js" || customAssets["files/vendor/quercus-treeview.css"] != "files/vendor/quercus-treeview.css" {
+	if customAssets["files/vendor/quercus-treeview.js"] != "files/third-party/quercus-treeview.js" || customAssets["files/vendor/quercus-treeview.css"] != "files/third-party/quercus-treeview.css" {
 		t.Fatal("vendored tree assets are not served from local paths")
 	}
 }

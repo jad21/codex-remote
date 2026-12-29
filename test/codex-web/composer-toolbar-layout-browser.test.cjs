@@ -11,7 +11,7 @@ test('la barra inferior agrupa skills, plan y adjuntar a la izquierda; enviar y 
   for (const width of [320, 390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><form class="composer"><div id="selected-model-status" class="model-status"><span>Modelo</span><span class="context-indicator"></span></div><textarea id="prompt"></textarea><div class="composer-tools"><label class="file-picker"><input id="file-input" type="file"></label><div class="submission-control"><button id="send" type="button">Enviar</button><button id="enqueue-message" type="button">Cola</button></div></div></form>');
-    await page.addStyleTag({ path: require.resolve('../../vendor/sjtrny-codex-web/static/vendor/style.css') });
+    await page.addStyleTag({ path: require.resolve('../../upstream/codex-web/static/third-party/style.css') });
     await page.addStyleTag({ path: require.resolve('../../src/codex-web/workspaces.css') });
     await page.addScriptTag({ path: require.resolve('../../src/codex-web/composer/widget.js') });
     await page.addScriptTag({ path: require.resolve('../../src/codex-web/skills/widget.js') });

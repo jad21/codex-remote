@@ -55,7 +55,7 @@ test('bootstrap seeds the legacy mode before the first upstream script', () => {
   const window={matchMedia:()=>({matches:true,addEventListener(){}})};
   const context=vm.createContext({document,localStorage,window});
   vm.runInContext(fs.readFileSync(require.resolve('../../src/codex-web/themes/bootstrap.js'),'utf8'),context);
-  vm.runInContext(fs.readFileSync(require.resolve('../../vendor/sjtrny-codex-web/static/theme.js'),'utf8'),context);
+  vm.runInContext(fs.readFileSync(require.resolve('../../upstream/codex-web/static/theme.js'),'utf8'),context);
   assert.equal(values.get('codex-web-theme-v1'),'light');
   assert.equal(values.get('codex-web-theme-selection-v2'),'solarized-light');
   assert.equal(document.documentElement.dataset.theme,'light');

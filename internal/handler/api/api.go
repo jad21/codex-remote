@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/protocol/httpcompress"
-	"github.com/jad21/remoto/internal/service/daemon"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/protocol/httpcompress"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 )
 
 // New exposes APIs backed by per-request RPC sessions and shared pin storage.

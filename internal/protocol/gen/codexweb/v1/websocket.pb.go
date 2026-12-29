@@ -605,7 +605,7 @@ const file_codexweb_v1_websocket_proto_rawDesc = "" +
 	"\vlocal_event\x18\x05 \x01(\v2\x17.codexweb.v1.LocalEventH\x00R\n" +
 	"localEvent\x12-\n" +
 	"\x05error\x18\x06 \x01(\v2\x15.codexweb.v1.ApiErrorH\x00R\x05errorB\t\n" +
-	"\apayloadBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\apayloadBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_websocket_proto_rawDescOnce sync.Once

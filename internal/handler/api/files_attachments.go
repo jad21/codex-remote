@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 var attachmentLocationPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)

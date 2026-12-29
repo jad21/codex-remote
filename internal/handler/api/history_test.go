@@ -13,11 +13,11 @@ import (
 	"testing"
 
 	"github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/protocol/dynamic"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	protocolstream "github.com/jad21/remoto/internal/protocol/stream"
-	"github.com/jad21/remoto/internal/repository/pins"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/protocol/dynamic"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	protocolstream "github.com/jad21/codex-remote/internal/protocol/stream"
+	"github.com/jad21/codex-remote/internal/repository/pins"
 )
 
 // Objetivo: definir la representación interna estable antes de codificar un registro Protobuf.

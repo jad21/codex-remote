@@ -16,8 +16,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jad21/remoto/internal/config"
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
+	"github.com/jad21/codex-remote/internal/config"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
 )
 
 const uploadManifestName = ".codex-web-upload.json"

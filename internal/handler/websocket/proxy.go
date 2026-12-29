@@ -14,13 +14,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	protocol "github.com/jad21/remoto/internal/protocol/gen/codexweb/v1"
-	wirews "github.com/jad21/remoto/internal/protocol/websocket"
+	protocol "github.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1"
+	wirews "github.com/jad21/codex-remote/internal/protocol/websocket"
 	"google.golang.org/protobuf/proto"
 
 	gorilla "github.com/gorilla/websocket"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/service/daemon"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 )
 
 const interruptMethod = "turn/interrupt"

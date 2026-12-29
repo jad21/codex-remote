@@ -164,7 +164,7 @@ const file_codexweb_v1_files_proto_rawDesc = "" +
 	"\vstored_name\x18\x06 \x01(\tR\n" +
 	"storedName\"A\n" +
 	"\x0eUploadResponse\x12/\n" +
-	"\x05files\x18\x01 \x03(\v2\x19.codexweb.v1.UploadedFileR\x05filesBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\x05files\x18\x01 \x03(\v2\x19.codexweb.v1.UploadedFileR\x05filesBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_files_proto_rawDescOnce sync.Once

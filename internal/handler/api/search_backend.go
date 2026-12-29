@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jad21/remoto/internal/config"
-	"github.com/jad21/remoto/internal/models"
-	"github.com/jad21/remoto/internal/service/daemon"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/models"
+	"github.com/jad21/codex-remote/internal/service/daemon"
 )
 
 func runSearch(parent context.Context, settings config.Settings, connector models.AppServerConnector, request searchRequest, report func(searchProgress) error) ([]searchMatch, int, int, bool, error) {

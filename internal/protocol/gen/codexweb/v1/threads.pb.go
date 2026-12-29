@@ -288,7 +288,7 @@ const file_codexweb_v1_threads_proto_rawDesc = "" +
 	"\n" +
 	"\b_turn_id\".\n" +
 	"\x0fThreadIdRequest\x12\x1b\n" +
-	"\tthread_id\x18\x01 \x01(\tR\bthreadIdBFZDgithub.com/jad21/remoto/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
+	"\tthread_id\x18\x01 \x01(\tR\bthreadIdBLZJgithub.com/jad21/codex-remote/internal/protocol/gen/codexweb/v1;codexwebv1b\x06proto3"
 
 var (
 	file_codexweb_v1_threads_proto_rawDescOnce sync.Once

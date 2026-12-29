@@ -4,6 +4,8 @@ package assets
 import (
 	"bytes"
 	"errors"
+	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -12,7 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/config"
+	"github.com/jad21/codex-remote/internal/resources"
 )
 
 var immutableAsset = regexp.MustCompile(`^/static/vendor/(?:[\w-]+-[0-9a-f]{16}\.(?:js|css)|fonts/[\w-]+-[A-Z0-9]{8}\.(?:woff2?|ttf))$`)
@@ -36,7 +39,7 @@ var customAssets = map[string]string{
 	"collaboration-mode/widget.js":      "collaboration-mode/widget.js",
 	"grouping.js":                       "grouping.cjs",
 	"images/preview.js":                 "images/preview.cjs",
-	"protocol/runtime.js":               "protocol/vendor/protobuf.min.js",
+	"protocol/runtime.js":               "protocol/third-party/protobuf.min.js",
 	"protocol/generated.js":             "protocol/generated/codex-web-proto.min.js",
 	"protocol/client.js":                "protocol/client.cjs",
 	"queue/model.js":                    "queue/model.cjs",
@@ -57,8 +60,8 @@ var customAssets = map[string]string{
 	"tags/widget.js":                    "tags/widget.js",
 	"tags/tags.css":                     "tags/tags.css",
 	"threads/navigation.js":             "threads/navigation.cjs",
-	"threads/processes/model.js":         "threads/processes/model.cjs",
-	"threads/processes/widget.js":        "threads/processes/widget.js",
+	"threads/processes/model.js":        "threads/processes/model.cjs",
+	"threads/processes/widget.js":       "threads/processes/widget.js",
 	"threads/subagent-settings.js":      "threads/subagent-settings.cjs",
 	"threads/settings.js":               "threads/settings.cjs",
 	"threads/activity.js":               "threads/activity.cjs",
@@ -71,8 +74,8 @@ var customAssets = map[string]string{
 	"threads/widget.js":                 "threads/widget.js",
 	"files/panel.js":                    "files/panel.js",
 	"files/panel.css":                   "files/panel.css",
-	"files/vendor/quercus-treeview.js":  "files/vendor/quercus-treeview.js",
-	"files/vendor/quercus-treeview.css": "files/vendor/quercus-treeview.css",
+	"files/vendor/quercus-treeview.js":  "files/third-party/quercus-treeview.js",
+	"files/vendor/quercus-treeview.css": "files/third-party/quercus-treeview.css",
 	"workspaces.css":                    "workspaces.css",
 	"assets/notification-beep.ogg":      "assets/notification-beep.ogg",
 	"assets/question-beep.ogg":          "assets/question-beep.ogg",
@@ -82,6 +85,8 @@ var customAssets = map[string]string{
 type Handler struct {
 	staticRoot  string
 	customRoot  string
+	staticFS    fs.FS
+	customFS    fs.FS
 	index       string
 	application string
 	authEnabled bool
@@ -89,19 +94,24 @@ type Handler struct {
 
 // New validates and resolves resource roots before any route is registered.
 func New(settings config.Settings) (*Handler, error) {
-	staticRoot, err := resourceRoot(settings.StaticDir)
-	if err != nil {
+	var staticRoot, customRoot string
+	var staticFS, customFS fs.FS
+	var err error
+	if strings.TrimSpace(settings.StaticDir) == "" {
+		staticFS = resources.Static()
+	} else if staticRoot, err = resourceRoot(settings.StaticDir); err != nil {
 		return nil, err
 	}
-	customRoot, err := resourceRoot(settings.CustomAssetDir)
-	if err != nil {
+	if strings.TrimSpace(settings.CustomAssetDir) == "" {
+		customFS = resources.Custom()
+	} else if customRoot, err = resourceRoot(settings.CustomAssetDir); err != nil {
 		return nil, err
 	}
-	upstreamIndex, err := os.ReadFile(filepath.Join(staticRoot, "index.html"))
+	upstreamIndex, err := readResource(staticRoot, staticFS, "index.html")
 	if err != nil {
 		return nil, errors.New("Codex Web upstream index is unavailable")
 	}
-	upstreamApp, err := os.ReadFile(filepath.Join(staticRoot, "app.js"))
+	upstreamApp, err := readResource(staticRoot, staticFS, "app.js")
 	if err != nil {
 		return nil, errors.New("Codex Web upstream application script is unavailable")
 	}
@@ -131,7 +141,15 @@ func New(settings config.Settings) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{staticRoot: staticRoot, customRoot: customRoot, index: index, application: application, authEnabled: settings.AccessCode != ""}, nil
+	return &Handler{staticRoot: staticRoot, customRoot: customRoot, staticFS: staticFS, customFS: customFS, index: index, application: application, authEnabled: settings.AccessCode != ""}, nil
+}
+
+// readResource selects one configured source; it never falls back after an explicit path fails.
+func readResource(root string, source fs.FS, relative string) ([]byte, error) {
+	if source != nil {
+		return fs.ReadFile(source, relative)
+	}
+	return os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
 }
 
 // injectBranding utiliza los iconos propios sin modificar el HTML del proveedor.
@@ -189,7 +207,7 @@ func (handler *Handler) ServeHTTP(w http.ResponseWriter, request *http.Request) 
 	case validThreadPagePath(request.URL.Path):
 		handler.serveIndex(w, request)
 	case request.URL.Path == "/manifest.webmanifest":
-		if !handler.serveFile(w, request, handler.customRoot, "branding/manifest.webmanifest", false) {
+		if !handler.serveFile(w, request, handler.customRoot, handler.customFS, "branding/manifest.webmanifest", false) {
 			http.NotFound(w, request)
 		}
 	case request.URL.Path == "/service-worker.js":
@@ -226,14 +244,18 @@ func (handler *Handler) fixedStatic(name string) http.Handler {
 			http.NotFound(w, request)
 			return
 		}
-		if !handler.serveFile(w, request, handler.staticRoot, name, true) {
+		if !handler.serveFile(w, request, handler.staticRoot, handler.staticFS, name, true) {
 			http.NotFound(w, request)
 		}
 	})
 }
 
 func (handler *Handler) serveStatic(w http.ResponseWriter, request *http.Request, relative string) {
-	if !handler.serveFile(w, request, handler.staticRoot, relative, true) {
+	// Mantener las URL upstream mientras el árbol distribuible evita carpetas vendor.
+	if strings.HasPrefix(relative, "vendor/") {
+		relative = "third-party/" + strings.TrimPrefix(relative, "vendor/")
+	}
+	if !handler.serveFile(w, request, handler.staticRoot, handler.staticFS, relative, true) {
 		http.NotFound(w, request)
 	}
 }
@@ -244,7 +266,7 @@ func (handler *Handler) serveCustom(w http.ResponseWriter, request *http.Request
 		return
 	}
 	name, ok := customAssets[route]
-	if !ok || !handler.serveFile(w, request, handler.customRoot, name, false) {
+	if !ok || !handler.serveFile(w, request, handler.customRoot, handler.customFS, name, false) {
 		http.NotFound(w, request)
 	}
 }
@@ -260,19 +282,47 @@ func (handler *Handler) serveBytes(w http.ResponseWriter, request *http.Request,
 	http.ServeContent(w, request, name, time.Time{}, bytes.NewReader(content))
 }
 
-func (handler *Handler) serveFile(w http.ResponseWriter, request *http.Request, root, relative string, upstream bool) bool {
-	name, ok := safeFile(root, relative)
-	if !ok {
+func (handler *Handler) serveFile(w http.ResponseWriter, request *http.Request, root string, source fs.FS, relative string, upstream bool) bool {
+	if relative == "" || !fs.ValidPath(relative) {
 		return false
 	}
-	file, err := os.Open(name)
-	if err != nil {
-		return false
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return false
+	name := relative
+	var content []byte
+	var modTime time.Time
+	if source != nil {
+		file, err := source.Open(relative)
+		if err != nil {
+			return false
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		content, err = io.ReadAll(file)
+		if err != nil {
+			return false
+		}
+		modTime = info.ModTime()
+	} else {
+		name, ok := safeFile(root, relative)
+		if !ok {
+			return false
+		}
+		file, err := os.Open(name)
+		if err != nil {
+			return false
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		content, err = io.ReadAll(file)
+		if err != nil {
+			return false
+		}
+		modTime = info.ModTime()
 	}
 	if upstream && strings.HasPrefix(request.URL.Path, "/static/") {
 		if immutableAsset.MatchString(request.URL.Path) {
@@ -296,7 +346,7 @@ func (handler *Handler) serveFile(w http.ResponseWriter, request *http.Request, 
 	if request.URL.Path == "/service-worker.js" {
 		w.Header().Set("Service-Worker-Allowed", "/")
 	}
-	http.ServeContent(w, request, filepath.Base(name), info.ModTime(), file)
+	http.ServeContent(w, request, filepath.Base(name), modTime, bytes.NewReader(content))
 	return true
 }
 

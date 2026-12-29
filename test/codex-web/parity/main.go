@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/jad21/remoto/internal/app"
-	"github.com/jad21/remoto/internal/config"
+	"github.com/jad21/codex-remote/internal/app"
+	"github.com/jad21/codex-remote/internal/config"
 )
 
 func main() {
@@ -16,9 +16,9 @@ func main() {
 		os.Exit(2)
 	}
 	settings := config.Settings{
-		StaticDir:           "vendor/sjtrny-codex-web/static",
+		StaticDir:           "upstream/codex-web/static",
 		CustomAssetDir:      "src/codex-web",
-		InstructionsPath:    "vendor/sjtrny-codex-web/codex-web-instructions.md",
+		InstructionsPath:    "upstream/codex-web/codex-web-instructions.md",
 		WorkspaceRoot:       os.Args[1],
 		DefaultCWD:          os.Args[1],
 		UploadDir:           os.Args[2],

@@ -21,9 +21,9 @@ test('el último menú ofrece accesos directos y conserva el borrador', { timeou
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     page.setDefaultTimeout(3000);
     await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><section class="chat" style="height:700px"><div class="messages-region"><main id="messages" class="messages"><article class="message agent"><div class="body"></div></article><div id="thinking-indicator">Thinking</div></main></div><form id="composer" class="composer"><div id="selected-model-status" class="model-status">Modelo</div><textarea id="prompt"></textarea><button type="submit">Enviar</button></form></section>');
-    await page.addScriptTag({ path: path.join(root, 'vendor/sjtrny-codex-web/static/vendor/markdown.js') });
+    await page.addScriptTag({ path: path.join(root, 'upstream/codex-web/static/third-party/markdown.js') });
     await page.evaluate(() => window.CodexMarkdown.renderInto(document.querySelector('.message.agent .body'), '**✨ Resultado**\n\n## Menu de opciones\n\n1. Investigar los registros históricos. [10/10]\n2. Revisar una alternativa. [9/10]\n\nResponda 1 o 2.'));
-    await page.addStyleTag({ path: path.join(root, 'vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ path: path.join(root, 'upstream/codex-web/static/style.css') });
     await page.addStyleTag({ path: path.join(root, 'src/codex-web/workspaces.css') });
     await page.addScriptTag({ path: path.join(root, 'src/codex-web/composer/options.js') });
     // Objetivo: ofrecer cada alternativa directamente sin un menú intermedio.

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jad21/remoto/internal/models"
+	"github.com/jad21/codex-remote/internal/models"
 )
 
 // Objetivo: actualizar una base anterior sin borrar la preferencia ya guardada.

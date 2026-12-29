@@ -54,7 +54,15 @@ func Load() (Settings, error) {
 		}
 		return fallback
 	}
-	root := get("CODEX_WORKSPACE_ROOT", "/workspaces")
+	cwd, err := os.Getwd()
+	if err != nil || !filepath.IsAbs(cwd) {
+		return Settings{}, errors.New("cannot resolve the current working directory")
+	}
+	defaultCWD := get("CODEX_DEFAULT_CWD", cwd)
+	if !filepath.IsAbs(defaultCWD) {
+		return Settings{}, errors.New("CODEX_DEFAULT_CWD must be absolute")
+	}
+	root := get("CODEX_WORKSPACE_ROOT", defaultCWD)
 	if !filepath.IsAbs(root) {
 		return Settings{}, errors.New("CODEX_WORKSPACE_ROOT must be absolute")
 	}
@@ -62,8 +70,13 @@ func Load() (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	uploadDir := get("CODEX_UPLOAD_DIR", "/uploads")
-	uploadHostDir := get("CODEX_UPLOAD_HOST_DIR", "/workspaces/codex-web/uploads")
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return Settings{}, errors.New("cannot resolve the home directory for user data")
+	}
+	userDataDir := filepath.Join(home, ".local", "share", "codex-remote")
+	uploadDir := get("CODEX_UPLOAD_DIR", filepath.Join(userDataDir, "uploads"))
+	uploadHostDir := get("CODEX_UPLOAD_HOST_DIR", uploadDir)
 	if !filepath.IsAbs(uploadDir) || !filepath.IsAbs(uploadHostDir) {
 		return Settings{}, errors.New("upload paths must be absolute")
 	}
@@ -96,10 +109,6 @@ func Load() (Settings, error) {
 	if err != nil || maxFiles <= 0 {
 		return Settings{}, errors.New("CODEX_UPLOAD_MAX_FILES must be a positive integer")
 	}
-	defaultCWD := get("CODEX_DEFAULT_CWD", "/workspaces")
-	if !filepath.IsAbs(defaultCWD) {
-		return Settings{}, errors.New("CODEX_DEFAULT_CWD must be absolute")
-	}
 	stateDir := get("CODEX_WEB_STATE_DIR", filepath.Join(uploadDir, ".codex-web"))
 	if !filepath.IsAbs(stateDir) {
 		return Settings{}, errors.New("CODEX_WEB_STATE_DIR must be absolute")
@@ -109,13 +118,21 @@ func Load() (Settings, error) {
 		return Settings{}, err
 	}
 	chatDefaults := defaultChatSettings(get)
+	staticDir, err := resourceOverride("CODEX_WEB_STATIC_DIR")
+	if err != nil {
+		return Settings{}, err
+	}
+	customAssetDir, err := resourceOverride("CODEX_WEB_CUSTOM_ASSET_DIR")
+	if err != nil {
+		return Settings{}, err
+	}
+	instructionsPath, err := resourceOverride("CODEX_WEB_INSTRUCTIONS_PATH")
+	if err != nil {
+		return Settings{}, err
+	}
 	socket := get("CODEX_APP_SERVER_SOCKET", "")
 	if socket == "" {
 		// Compartir por defecto el daemon de Codex usado por la interfaz anterior.
-		home, err := os.UserHomeDir()
-		if err != nil || !filepath.IsAbs(home) {
-			return Settings{}, errors.New("cannot resolve the home directory for the Codex daemon socket")
-		}
 		socket = filepath.Join(home, ".codex", "app-server-control", "app-server-control.sock")
 	}
 	fcmProjectID, fcmServiceAccountFile := get("REMOTO_FCM_PROJECT_ID", ""), get("REMOTO_FCM_SERVICE_ACCOUNT_FILE", "")
@@ -126,9 +143,9 @@ func Load() (Settings, error) {
 		return Settings{}, errors.New("REMOTO_FCM_SERVICE_ACCOUNT_FILE must be absolute")
 	}
 	return Settings{
-		StaticDir:        get("CODEX_WEB_STATIC_DIR", "vendor/sjtrny-codex-web/static"),
-		CustomAssetDir:   get("CODEX_WEB_CUSTOM_ASSET_DIR", "src/codex-web"),
-		InstructionsPath: get("CODEX_WEB_INSTRUCTIONS_PATH", "vendor/sjtrny-codex-web/codex-web-instructions.md"),
+		StaticDir:        staticDir,
+		CustomAssetDir:   customAssetDir,
+		InstructionsPath: instructionsPath,
 		DefaultCWD:       defaultCWD, WorkspaceRoot: resolvedRoot,
 		AppServerURL: get("CODEX_APP_SERVER_URL", ""), AppServerToken: get("CODEX_APP_SERVER_TOKEN", ""),
 		AppServerSocket: socket,
@@ -138,6 +155,19 @@ func Load() (Settings, error) {
 		MaxUploadBytes: values[0], MaxUploadTotalBytes: values[1], MaxMessageBytes: values[2], HistoryChunkBytes: values[3], MaxUploadFiles: maxFiles,
 		ChatDefaults: chatDefaults, ShowToolActivity: showToolActivity,
 	}, nil
+}
+
+// resourceOverride distingue la ausencia de override de una configuración explícita vacía.
+func resourceOverride(name string) (string, error) {
+	value, configured := os.LookupEnv(name)
+	if !configured {
+		return "", nil
+	}
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", errors.New(name + " must not be empty when explicitly configured")
+	}
+	return value, nil
 }
 
 // resolveWorkspaceRoot mirrors strict upstream path resolution and directory checks.

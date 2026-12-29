@@ -12,7 +12,7 @@ test('agent toast remains below the header and behind the open sidebar', () => {
   const root = path.resolve(__dirname, '../..');
   const chrome = ['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
   assert.ok(chrome);
-  const css = pathToFileURL(path.join(root,'vendor/sjtrny-codex-web/static/style.css')).href;
+  const css = pathToFileURL(path.join(root,'upstream/codex-web/static/style.css')).href;
   const ownCss = pathToFileURL(path.join(root,'src/codex-web/workspaces.css')).href;
   const widget = fs.readFileSync(path.join(root,'src/codex-web/agents/widget.js'),'utf8');
   const html = `<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${css}"><link rel="stylesheet" href="${ownCss}"><main class="shell"><aside class="sidebar open">Menú</aside><section id="chat" class="chat"><header class="topbar" style="height:100px">Header</header><section class="search-view" hidden><header class="search-topbar">Search</header></section></section></main><output id="result"></output><script>

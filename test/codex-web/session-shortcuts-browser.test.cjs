@@ -11,7 +11,7 @@ test('nueva sesión y búsqueda comparten una fila alineada a la derecha', async
   for (const width of [320, 390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 700 } });
     await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><aside class="sidebar" style="width:100%"><div class="brand"><a class="brand-home">Codex</a><div class="session-shortcuts" role="group" aria-label="Accesos de sesiones"><button id="new-thread" type="button" aria-label="Nueva sesión"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button><button id="search-chats" type="button" aria-label="Buscar chats" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"></circle></svg></button></div><button id="preferences-toggle" class="settings-cog" aria-label="Configuración">⚙</button><button id="close-sidebar" class="close-sidebar" aria-label="Cerrar">×</button></div><div id="sidebar-content"></div></aside>');
-    await page.addStyleTag({ path: require.resolve('../../vendor/sjtrny-codex-web/static/style.css') });
+    await page.addStyleTag({ path: require.resolve('../../upstream/codex-web/static/style.css') });
     await page.addStyleTag({ path: require.resolve('../../src/codex-web/workspaces.css') });
     const widget = fs.readFileSync(require.resolve('../../src/codex-web/threads/widget.js'), 'utf8');
     await page.addScriptTag({ content: widget.slice(widget.indexOf('// SESSION_SHORTCUTS_COMPAT'), widget.indexOf('// END_SESSION_SHORTCUTS_COMPAT')) });
@@ -46,7 +46,7 @@ test('la interfaz servida antes de actualizarse conserva sus botones al agruparl
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
   await page.setContent('<meta name="viewport" content="width=device-width"><aside class="sidebar" style="position:static;width:100%;transform:none"><div class="brand"><a class="brand-home">Codex</a><button id="preferences-toggle" class="settings-cog" aria-label="Configuración">⚙</button><button id="close-sidebar" class="close-sidebar" aria-label="Cerrar">×</button></div><div id="sidebar-content"><button id="new-thread" class="wide">+ New thread</button><button id="search-chats" class="wide sidebar-action" aria-controls="search-view" aria-pressed="false"><span>⌕</span><span>Search chats</span></button><nav id="threads"></nav></div></aside>');
-  await page.addStyleTag({ path: require.resolve('../../vendor/sjtrny-codex-web/static/style.css') });
+  await page.addStyleTag({ path: require.resolve('../../upstream/codex-web/static/style.css') });
   await page.addStyleTag({ path: require.resolve('../../src/codex-web/workspaces.css') });
   await page.evaluate(() => { window.hits = []; for (const node of document.querySelectorAll('#new-thread, #search-chats')) node.addEventListener('click', () => hits.push(node.id)); });
   const widget = fs.readFileSync(require.resolve('../../src/codex-web/threads/widget.js'), 'utf8');
